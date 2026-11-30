@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en" data-motion="off">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EM Pod Desk: drivers, regime and sleeve biases</title>
+<meta name="description" content="A personal desk that scores the global drivers of developed ex-US, EM equity and EM debt, and shows the current EM regime.">
+<script>try{var d=document.documentElement,s=localStorage;['palette','mode','motion'].forEach(function(k){var v=s.getItem('pod-'+k);if(v)d.dataset[k]=v;});}catch(e){}</script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<svg class="page-texture" aria-hidden="true" focusable="false"><filter id="f-contour" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.006" numOctaves="3" seed="11"/><feColorMatrix type="luminanceToAlpha"/><feComponentTransfer result="bands"><feFuncA type="discrete" tableValues="0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1"/></feComponentTransfer><feMorphology operator="erode" radius="1" result="thin"/><feComposite in="bands" in2="thin" operator="out" result="edge"/><feFlood/><feComposite in2="edge" operator="in"/></filter><rect width="100%" height="100%" filter="url(#f-contour)"/></svg>
+
+<header class="bar">
+  <div class="bar-inner container">
+    <h1 class="wordmark"><a href="#overview" aria-label="EM Pod Desk, overview">EM Pod Desk</a></h1>
+    <div class="tabs" role="tablist" aria-label="Desk sections">
+      <button type="button" role="tab" id="tab-btn-overview" aria-controls="tab-overview" aria-selected="true">Overview</button>
+      <button type="button" role="tab" id="tab-btn-drivers" aria-controls="tab-drivers" aria-selected="false" tabindex="-1">Drivers</button>
+    </div>
+    <div class="regime-badge" id="regime-badge" aria-live="polite">
+      <span class="regime-badge-label">Regime</span>
+      <strong id="regime-badge-text">Loading</strong>
+      <span class="info-slot" data-glossary="regime.label"></span>
+    </div>
+    <div class="bar-controls">
+      <label class="ctl"><span class="visually-hidden">Palette</span>
+        <select id="palette" aria-label="Palette">
+          <option value="terminal">Terminal</option>
+          <option value="ledger">Ledger</option>
+          <option value="treasury">Treasury</option>
+        </select>
+      </label>
+      <button type="button" class="ctl-btn" id="mode-toggle" aria-pressed="false">Dark</button>
+      <button type="button" class="ctl-btn" id="motion-toggle" aria-pressed="false">Animations</button>
+      <button type="button" class="btn-primary" id="refresh">Refresh now</button>
+    </div>
+  </div>
+  <div class="container bar-status"><span id="refresh-status" role="status"></span><span id="asof"></span></div>
+</header>
+
+<div class="container">
+  <p class="banner" id="banner" hidden></p>
+</div>
+
+<main class="container" id="main">
+  <div id="state" class="state" aria-live="polite">
+    <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+    <p class="visually-hidden">Loading the latest snapshot</p>
+  </div>
+
+  <section id="tab-overview" role="tabpanel" aria-labelledby="tab-btn-overview" hidden>
+    <div class="grid-top">
+      <section class="panel" aria-labelledby="h-regime">
+        <h2 id="h-regime">EM regime <span class="info-slot" data-glossary="regime.label"></span></h2>
+        <p class="regime-now"><strong id="regime-label"></strong></p>
+        <dl class="facts" id="regime-facts"></dl>
+        <div id="regime-lanes" class="lanes"></div>
+        <p class="caption" id="regime-caption"></p>
+      </section>
+      <section class="panel" aria-labelledby="h-alerts">
+        <h2 id="h-alerts">Flags in this snapshot</h2>
+        <ul class="alerts" id="alerts"></ul>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="h-board">
+      <h2 id="h-board">Sleeve board</h2>
+      <p class="caption">Driver-implied tilt for each sleeve: how today’s driver moves line up with what the sleeve has tended to gain from over the last 36 months. Not a return forecast.</p>
+      <div class="table-wrap"><table id="sleeve-board" class="data">
+        <thead><tr>
+          <th scope="col">Sleeve</th>
+          <th scope="col">Proxy <span class="info-slot" data-glossary="flag.proxy"></span></th>
+          <th scope="col" class="num">Tilt <span class="info-slot" data-glossary="sleeve.score"></span></th>
+          <th scope="col">Percentile <span class="info-slot" data-glossary="sleeve.percentile"></span></th>
+          <th scope="col">Bias <span class="info-slot" data-glossary="sleeve.bias"></span></th>
+          <th scope="col">5-year tilt <span class="info-slot" data-glossary="sleeve.history"></span></th>
+          <th scope="col">Biggest contributions <span class="info-slot" data-glossary="sleeve.contribution"></span></th>
+        </tr></thead><tbody></tbody></table></div>
+      <p class="caption" id="board-note"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="h-movers">
+      <h2 id="h-movers">Proxy moves</h2>
+      <div class="table-wrap"><table id="movers" class="data">
+        <thead><tr>
+          <th scope="col">Sleeve</th><th scope="col">Proxy</th>
+          <th scope="col" class="num">Last close <span class="info-slot" data-glossary="movers.price"></span></th>
+          <th scope="col" class="num">1D <span class="info-slot" data-glossary="movers.d1"></span></th>
+          <th scope="col" class="num">1W <span class="info-slot" data-glossary="movers.w1"></span></th>
+          <th scope="col" class="num">1M <span class="info-slot" data-glossary="movers.m1"></span></th>
+          <th scope="col">As of</th>
+        </tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <details class="panel unavailable" id="unavailable-panel">
+      <summary><h2 id="h-unavail">Unavailable <span id="unavailable-count"></span></h2></summary>
+      <p class="caption">Figures the desk could not get or compute, with the reason. Nothing here is estimated or filled in. <span class="info-slot" data-glossary="unavailable"></span></p>
+      <ul id="unavailable"></ul>
+    </details>
+  </section>
+
+  <section id="tab-drivers" role="tabpanel" aria-labelledby="tab-btn-drivers" hidden>
+    <section class="panel" aria-labelledby="h-drivers">
+      <h2 id="h-drivers">Global drivers</h2>
+      <div class="table-wrap"><table id="driver-table" class="data">
+        <thead><tr>
+          <th scope="col">Driver</th>
+          <th scope="col" class="num">Latest</th>
+          <th scope="col">As of</th>
+          <th scope="col" class="num">z <span class="info-slot" data-glossary="driver.z"></span></th>
+          <th scope="col">Direction <span class="info-slot" data-glossary="driver.vote"></span></th>
+          <th scope="col" class="num">Short / long pace <span class="info-slot" data-glossary="driver.pace"></span></th>
+          <th scope="col">5 years</th>
+          <th scope="col">Notes</th>
+        </tr></thead><tbody></tbody></table></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-contrib">
+      <div class="panel-head">
+        <h2 id="h-contrib">What drives one sleeve <span class="info-slot" data-glossary="sleeve.contribution"></span></h2>
+        <label class="ctl">Sleeve <select id="sleeve-pick"></select></label>
+      </div>
+      <div id="contrib" class="contrib"></div>
+      <p class="caption" id="contrib-caption"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="h-betas">
+      <div class="panel-head">
+        <h2 id="h-betas">Beta table</h2>
+        <label class="ctl">Show <select id="beta-metric">
+          <option value="ridge">Joint, 36 months</option>
+          <option value="uni">Alone, 36 months</option>
+          <option value="full">Alone, full history</option>
+        </select></label>
+      </div>
+      <p class="caption">Each cell: the sleeve’s monthly return, in percentage points, for a one-standard-deviation monthly move in the driver. <span class="info-slot" data-glossary="beta.ridge"></span></p>
+      <div class="table-wrap"><table id="beta-table" class="data heat"><thead></thead><tbody></tbody></table></div>
+      <h3 class="sub">Sign check <span class="info-slot" data-glossary="beta.sign_check"></span></h3>
+      <div class="table-wrap"><table id="sign-check" class="data">
+        <thead><tr><th scope="col">Sleeve</th><th scope="col">Driver</th><th scope="col">Expected</th><th scope="col" class="num">Beta alone</th><th scope="col" class="num">t <span class="info-slot" data-glossary="beta.t"></span></th><th scope="col">Result</th></tr></thead>
+        <tbody></tbody></table></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-states">
+      <h2 id="h-states">Regime states <span class="info-slot" data-glossary="regime.stats"></span></h2>
+      <div class="table-wrap"><table id="regime-stats" class="data">
+        <thead><tr><th scope="col">State</th><th scope="col" class="num">EM equity, a year</th><th scope="col" class="num">EM dollar, a year</th><th scope="col" class="num">EM high yield, a year</th><th scope="col" class="num">EM equity volatility</th><th scope="col" class="num">Share of weeks</th></tr></thead>
+        <tbody></tbody></table></div>
+      <p class="caption" id="regime-bic"></p>
+    </section>
+  </section>
+</main>
+
+<footer class="foot container">
+  <p>Educational. For understanding and monitoring, not advice.</p>
+  <p>Data: <a href="https://fred.stlouisfed.org/">FRED</a>, <a href="https://finance.yahoo.com/">Yahoo Finance</a> via yfinance, <a href="https://www.sec.gov/edgar/search/">SEC EDGAR</a> and <a href="https://data-explorer.oecd.org/">OECD</a>. ETF prices are proxies; no MSCI, JPM or FTSE index level is shown. <span id="built-at"></span></p>
+</footer>
+
+<div class="hover-tip" id="hover-tip" role="presentation" hidden></div>
+<script type="module" src="/static/app.js"></script>
+<noscript><p class="container">The desk draws its tables with JavaScript; turn it on to see the snapshot.</p></noscript>
+</body>
+</html>

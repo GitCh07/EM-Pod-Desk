@@ -143,7 +143,9 @@ def alerts(snap, prev):
             out.append(dict(kind="stale", text=f"{d['label']} is stale: its latest reading is older than usual", glossary_id="flag.stale"))
     for c in snap["sign_check"]:
         if c.get("ok") is False:
-            out.append(dict(kind="sign", text=f"Unexpected sign: {c['sleeve_label']} vs {c['driver_label']}", glossary_id="beta.sign_check"))
+            exp, got = ("negative", "positive") if c["expected"] < 0 else ("positive", "negative")
+            out.append(dict(kind="sign", text=f"{c['sleeve_label']} vs {c['driver_label']}: beta estimated {got}, expected {exp}",
+                            glossary_id="beta.sign_check"))
     for c in snap.get("data_checks", []):
         out.append(dict(kind="data", text=c["text"], glossary_id="flag.data_check"))
     return out
