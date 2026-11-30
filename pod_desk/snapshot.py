@@ -158,7 +158,7 @@ def build(cfg, store, today, benchmarks, prev=None, now=None):
                    driver_label=labels.get(c.driver, c.driver), expected=c.expected, got=c.got, t=c.t, ok=c.ok,
                    inputs_asof=_iso(next((s.betas.end for s in sleeves if s.id == c.sleeve and s.betas), None)))
               for c in B.sign_check({s.id: s.betas for s in sleeves if s.betas})]
-    snap = dict(built_at=datetime.now().isoformat(timespec="seconds"), today=today.isoformat(),
+    snap = dict(built_at=datetime.now().astimezone().isoformat(timespec="seconds"), today=today.isoformat(),
                 secrets_missing=cfg.secrets_missing, drivers=[driver_dict(r) for r in reads],
                 sleeves=[sleeve_dict(s, benchmarks.get(s.proxy), labels) for s in sleeves],
                 beta_table=beta_rows(sleeves), sign_check=checks, movers=movers(cfg, store),
