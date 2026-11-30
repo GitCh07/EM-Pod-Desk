@@ -12,16 +12,6 @@ from tests.fake import FakeProvider, TODAY
 NUMERIC_OK_KEYS = {"n_states", "n", "months", "share", "rank", "count"}
 
 
-@pytest.fixture(scope="module")
-def built(tmp_path_factory):
-    tmp = tmp_path_factory.mktemp("snap")
-    cfg = load_config(env={"FRED_API_KEY": "k", "EDGAR_USER_AGENT": "a b@c.com"})
-    cfg.db_path, cfg.snapshot_path = tmp / "c.sqlite", tmp / "snapshot.json"
-    st = Store(cfg.db_path)
-    snap = precompute.refresh(cfg, FakeProvider(), st, TODAY)
-    return cfg, st, snap
-
-
 def walk(obj, ancestors=()):
     if isinstance(obj, dict):
         for k, v in obj.items():
