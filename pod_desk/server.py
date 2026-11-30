@@ -12,8 +12,17 @@ STATIC = ROOT / "static"
 
 def make_server(cfg, refresher, port, static_dir=STATIC):
     static_dir = Path(static_dir).resolve()
+    allowed = set()   # filled once the port is known
 
     class Handler(BaseHTTPRequestHandler):
+        def _foreign(self):
+            """Only this machine's own page may talk to the desk: blocks DNS-rebinding reads (Host) and
+            cross-site POSTs from other tabs (Origin)."""
+            if self.headers.get("Host", "") not in allowed:
+                return True
+            origin = self.headers.get("Origin")
+            return origin is not None and origin.split("://", 1)[-1] not in allowed
+
         def _send(self, code, body, ctype="application/json"):
             data = body if isinstance(body, bytes) else body.encode()
             self.send_response(code)
@@ -27,6 +36,8 @@ def make_server(cfg, refresher, port, static_dir=STATIC):
             self._send(code, json.dumps(obj))
 
         def do_GET(self):
+            if self._foreign():
+                return self._json({"error": "forbidden"}, 403)
             path = unquote(urlparse(self.path).path)
             if path == "/api/snapshot":
                 p = Path(cfg.snapshot_path)
@@ -42,6 +53,8 @@ def make_server(cfg, refresher, port, static_dir=STATIC):
             self._json({"error": "not found"}, 404)
 
         def do_POST(self):
+            if self._foreign():
+                return self._json({"error": "forbidden"}, 403)
             if urlparse(self.path).path == "/api/refresh":
                 return self._json({"status": refresher.trigger()})
             self._json({"error": "not found"}, 404)
@@ -49,4 +62,7 @@ def make_server(cfg, refresher, port, static_dir=STATIC):
         def log_message(self, *args):
             pass
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    p = srv.server_address[1]
+    allowed.update({f"127.0.0.1:{p}", f"localhost:{p}"})
+    return srv

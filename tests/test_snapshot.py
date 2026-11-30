@@ -174,3 +174,22 @@ def test_unavailable_lists_each_failed_etf_once(tmp_path):
     snap = precompute.refresh(cfg, FakeProvider(fail={"EEM"}), Store(cfg.db_path), TODAY)
     eem = [u for u in snap["unavailable"] if u["what"].startswith("EEM ")]
     assert len(eem) == 1 and "Yahoo returned no prices" in eem[0]["reason"]
+
+
+def test_failed_refresh_waits_before_retrying():
+    from zoneinfo import ZoneInfo
+    ny = ZoneInfo("America/New_York")
+    runs = []
+    def boom():
+        runs.append(1)
+        raise RuntimeError("code bug")
+    r = precompute.Refresher(job=boom, nightly_at=(2, 17))
+    t0 = datetime(2026, 11, 30, 3, 0, tzinfo=ny)
+    assert r.tick(t0) == "started"
+    for _ in range(50):
+        if not r.status()["running"]:
+            break
+        time.sleep(0.02)
+    assert r.status()["last_error"].startswith("RuntimeError")
+    assert r.tick(t0 + timedelta(minutes=1)) is None            # no retry storm
+    assert r.tick(t0 + timedelta(minutes=16)) == "started"      # retries after 15 minutes

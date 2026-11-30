@@ -84,3 +84,26 @@ def test_key_never_served(srv):
     cfg.snapshot_path.write_text('{"built_at": "x"}')
     for path in ("/", "/api/snapshot", "/api/status", "/static/index.html", "/static/../.env"):
         assert "SECRETKEY123" not in get(s, path)[1]
+
+
+def raw(s, method, path, headers):
+    c = HTTPConnection("127.0.0.1", s.server_address[1], timeout=5)
+    c.putrequest(method, path, skip_host=True)
+    for k, v in headers.items():
+        c.putheader(k, v)
+    c.endheaders()
+    r = c.getresponse()
+    return r.status, r.read().decode()
+
+
+def test_cross_site_post_rejected(srv):
+    _, s = srv
+    port = s.server_address[1]
+    assert raw(s, "POST", "/api/refresh", {"Host": f"127.0.0.1:{port}", "Origin": "https://evil.example"})[0] == 403
+    assert raw(s, "POST", "/api/refresh", {"Host": f"127.0.0.1:{port}", "Origin": f"http://127.0.0.1:{port}"})[0] == 200
+
+
+def test_foreign_host_rejected(srv):
+    _, s = srv
+    assert raw(s, "GET", "/api/snapshot", {"Host": "attacker.example:8770"})[0] == 403
+    assert raw(s, "GET", "/api/snapshot", {"Host": f"localhost:{s.server_address[1]}"})[0] == 200

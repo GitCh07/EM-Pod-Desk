@@ -11,7 +11,7 @@ This is **Phase 1**: the drivers, the regime, the Overview and Drivers tabs. Cou
 You need Python 3.11 or newer (`python3 --version`). Your `macro-env` works if it is 3.11+.
 
 ```bash
-git clone https://github.com/GitCh07/EM-Pod-Desk.git
+git clone -b phase-1 https://github.com/GitCh07/EM-Pod-Desk.git   # drop "-b phase-1" once it is merged into main
 cd EM-Pod-Desk
 python3 -m pip install -r requirements.txt
 cp .env.example .env        # then put your FRED key and your name + email in it

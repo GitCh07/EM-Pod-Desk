@@ -95,6 +95,9 @@ def due(now, last_built, at):
     return last_built is None or last_built.astimezone(NY) < slot
 
 
+RETRY_MINUTES = 15   # after a failed refresh, wait this long before the schedule tries again (as the Macro Terminal does)
+
+
 class Refresher:
     def __init__(self, job, nightly_at=(2, 17), last_built=None):
         self.job, self.nightly_at = job, nightly_at
@@ -111,10 +114,10 @@ class Refresher:
         finally:
             self._lock.release()
 
-    def trigger(self):
+    def trigger(self, started=None):
         if not self._lock.acquire(blocking=False):
             return "already running"
-        self.started_at = datetime.now(NY)
+        self.started_at = started or datetime.now(NY)
         threading.Thread(target=self._run, daemon=True).start()
         return "started"
 
@@ -122,8 +125,17 @@ class Refresher:
         return dict(running=self._lock.locked(), last_built=self.last_built.isoformat() if self.last_built else None,
                     started_at=self.started_at.isoformat() if self.started_at else None, last_error=self.last_error)
 
+    def tick(self, now):
+        """One scheduler step: start a refresh when a slot is due, but never sooner than RETRY_MINUTES after the
+        last attempt, so a failing refresh cannot hammer the data sources every minute."""
+        if not due(now, self.last_built, self.nightly_at):
+            return None
+        if self.started_at and now - self.started_at < timedelta(minutes=RETRY_MINUTES):
+            return None
+        self.started_at = now
+        return self.trigger(started=now)
+
     def loop(self, poll=60):
         while True:
-            if due(datetime.now(NY), self.last_built, self.nightly_at):
-                self.trigger()
+            self.tick(datetime.now(NY))
             time.sleep(poll)
