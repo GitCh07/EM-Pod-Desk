@@ -139,3 +139,38 @@ def test_due_logic():
     assert precompute.due(now, datetime(2026, 11, 30, 2, 20, tzinfo=ny), at) is False      # built after tonight's slot
     assert precompute.due(now, datetime(2026, 11, 29, 2, 20, tzinfo=ny), at) is True       # missed tonight's slot
     assert precompute.due(datetime(2026, 11, 30, 1, 0, tzinfo=ny), datetime(2026, 11, 29, 2, 20, tzinfo=ny), at) is False
+
+
+def test_benchmark_lookups_have_a_deadline():
+    import time as _t
+    class Slow:
+        calls = []
+        def benchmark(self, ticker, store=None):
+            self.calls.append(ticker)
+            _t.sleep(5)
+            return {"ticker": ticker, "index_name": "X Index", "error": None}
+    p = Slow()
+    t0 = _t.monotonic()
+    out = precompute.benchmarks(p, None, ["EEM", "EMB", "EMLC"], per_lookup=0.2)
+    assert _t.monotonic() - t0 < 2
+    assert "timed out" in out["EEM"]["error"] and out["EEM"]["index_name"] is None
+    assert "skipped" in out["EMB"]["error"] and p.calls == ["EEM"]
+
+
+def test_benchmark_connection_error_skips_rest():
+    class Down:
+        calls = []
+        def benchmark(self, ticker, store=None):
+            self.calls.append(ticker)
+            return {"ticker": ticker, "index_name": None, "error": "EDGAR lookup failed: ConnectionError: refused"}
+    p = Down()
+    out = precompute.benchmarks(p, None, ["EEM", "EMB"], per_lookup=1)
+    assert p.calls == ["EEM"] and "skipped" in out["EMB"]["error"]
+
+
+def test_unavailable_lists_each_failed_etf_once(tmp_path):
+    cfg = load_config(env={"FRED_API_KEY": "k", "EDGAR_USER_AGENT": "a b@c.com"})
+    cfg.db_path, cfg.snapshot_path = tmp_path / "c.sqlite", tmp_path / "s.json"
+    snap = precompute.refresh(cfg, FakeProvider(fail={"EEM"}), Store(cfg.db_path), TODAY)
+    eem = [u for u in snap["unavailable"] if u["what"].startswith("EEM ")]
+    assert len(eem) == 1 and "Yahoo returned no prices" in eem[0]["reason"]

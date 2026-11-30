@@ -49,8 +49,8 @@ class FakeProvider:
     def prices(self, ticker, start, adjusted=True):
         self.calls.append(("Yahoo", ticker))
         if ticker in self.fail:
-            return Series(ticker, ticker, yahoo.SOURCE, f"https://finance.yahoo.com/quote/{ticker}", "$", "d", [], datetime.now(),
-                          error="Yahoo returned no prices")
+            return Series(ticker if adjusted else f"{ticker}:close", ticker, yahoo.SOURCE, f"https://finance.yahoo.com/quote/{ticker}",
+                          "$", "d", [], datetime.now(), error="Yahoo returned no prices")
         first = date(2017, 1, 11) if ticker == "EMXC" else date(2008, 1, 2)
         d = bdays(first, self.end)
         vals = _wave(ticker, len(d), 50, 4, drift=0.00012)

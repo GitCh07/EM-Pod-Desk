@@ -45,7 +45,31 @@ def fetch_all(cfg, provider, store):
             store.put(s)
     for t, adjusted in yahoo_jobs:
         store.put(provider.prices(t, cfg.history_start, adjusted=adjusted))
-    return {s.proxy: provider.benchmark(s.proxy, store) for s in cfg.sleeves}
+    return benchmarks(provider, store, [s.proxy for s in cfg.sleeves])
+
+
+def benchmarks(provider, store, tickers, per_lookup=45):
+    """Prospectus benchmark per ticker. Each lookup gets per_lookup seconds; once EDGAR proves unreachable
+    (a timeout or a connection failure) the rest are skipped this refresh, so a slow SEC site never stalls the
+    nightly job. Cached results (30 days, in edgar.benchmark_for) come back without touching the network."""
+    out, down = {}, None
+    for t in tickers:
+        if down:
+            out[t] = dict(ticker=t, index_name=None, error=f"EDGAR lookup skipped this refresh ({down})")
+            continue
+        box = {}
+        th = threading.Thread(target=lambda: box.update(r=provider.benchmark(t, store)), daemon=True)
+        th.start()
+        th.join(per_lookup)
+        if "r" not in box:
+            out[t] = dict(ticker=t, index_name=None, error=f"EDGAR lookup timed out after {per_lookup:g}s")
+            down = "EDGAR did not answer in time"
+            continue
+        out[t] = box["r"]
+        err = out[t].get("error") or ""
+        if err.startswith("EDGAR lookup failed") and "LookupError" not in err:
+            down = "EDGAR unreachable"
+    return out
 
 
 def refresh(cfg, provider, store, today=None, now=None):

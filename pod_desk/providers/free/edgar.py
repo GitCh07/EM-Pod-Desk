@@ -29,6 +29,7 @@ def extract_index_name(text):
 
 def _edgartools_finder(user_agent):
     os.environ.setdefault("EDGAR_RATE_LIMIT_PER_SEC", "8")  # SEC asks for under 10 a second
+    os.environ.setdefault("EDGAR_HTTP_TIMEOUT", "15")
     import edgar
     edgar.set_identity(user_agent)
 

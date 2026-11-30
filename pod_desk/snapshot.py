@@ -82,11 +82,13 @@ def movers(cfg, store):
         if raw and raw.ok:
             row["price"] = Figure(raw.points[-1][1], "$", yahoo.SOURCE, url, raw.asof, glossary_id="movers.price").to_dict()
         else:
-            row["price"] = Figure.unavailable_because(f"No price for {s.proxy}", glossary_id="movers.price").to_dict()
+            why = (raw.error if raw else None) or "not fetched yet"
+            row["price"] = Figure.unavailable_because(f"No close for {s.proxy}: {why}", glossary_id="movers.price").to_dict()
         for key, back in (("d1", None), ("w1", 7), ("m1", 30)):
             gid = f"movers.{key}"
             if not (adj and adj.ok and len(adj.points) > 1):
-                row[key] = Figure.unavailable_because(f"No prices for {s.proxy}", glossary_id=gid).to_dict()
+                why = (adj.error if adj else None) or "not enough prices"
+                row[key] = Figure.unavailable_because(f"No prices for {s.proxy}: {why}", glossary_id=gid).to_dict()
                 continue
             last = adj.points[-1]
             base = adj.points[-2] if back is None else _at_or_before(adj.points, last[0] - timedelta(days=back))
@@ -175,6 +177,10 @@ def build(cfg, store, today, benchmarks, prev=None, now=None):
     un += [dict(what=f"{t} benchmark", reason=b.get("error")) for t, b in benchmarks.items() if b and b.get("error")]
     if snap["regime"].get("unavailable"):
         un.append(dict(what="Regime", reason=snap["regime"]["unavailable"]))
-    un += [dict(what=f"{m['proxy']} {k}", reason=m[k]["unavailable"]) for m in snap["movers"] for k in ("price", "d1", "w1", "m1") if m[k]["unavailable"]]
+    for m in snap["movers"]:   # one line per ETF, not one per column
+        missing = [k for k in ("price", "d1", "w1", "m1") if m[k]["unavailable"]]
+        if missing:
+            un.append(dict(what=f"{m['proxy']} moves" if missing != ["price", "d1", "w1", "m1"] else f"{m['proxy']} prices",
+                           reason=m[missing[0]]["unavailable"]))
     snap["unavailable"] = un
     return snap
