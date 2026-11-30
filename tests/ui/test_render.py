@@ -72,3 +72,29 @@ def test_palette_and_mode_switch(page):
     pg.click("#mode-toggle")
     assert pg.evaluate("document.documentElement.dataset.mode") in ("dark", "light")
     assert not errors, errors
+
+
+def test_tabs_arrow_keys_and_roving_tabindex(page):
+    pg, errors = page
+    pg.get_by_role("tab", name="Overview").focus()
+    pg.keyboard.press("ArrowRight")
+    assert pg.evaluate("document.activeElement.id") == "tab-btn-drivers"
+    assert pg.get_attribute("#tab-btn-drivers", "aria-selected") == "true"
+    assert pg.get_attribute("#tab-btn-overview", "tabindex") == "-1"
+    pg.keyboard.press("ArrowLeft")
+    assert pg.evaluate("document.activeElement.id") == "tab-btn-overview"
+    assert not errors, errors
+
+
+def test_every_control_reachable_by_tab_with_visible_focus(page):
+    pg, _ = page
+    pg.evaluate("document.activeElement && document.activeElement.blur()")
+    seen = []
+    for _ in range(40):
+        pg.keyboard.press("Tab")
+        el = pg.evaluate("""() => { const a = document.activeElement; const cs = getComputedStyle(a);
+            return {id: a.id, cls: a.className && a.className.baseVal === undefined ? a.className : '', tag: a.tagName, outline: cs.outlineStyle}; }""")
+        seen.append(el)
+    ids = {e["id"] for e in seen}
+    assert {"palette", "mode-toggle", "motion-toggle", "refresh"} <= ids
+    assert all(e["outline"] != "none" for e in seen if e["tag"] in ("BUTTON", "SELECT", "A", "SUMMARY"))

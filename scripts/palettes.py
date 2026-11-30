@@ -33,6 +33,7 @@ P = {
 
 # Heatmap cells mix a pole into the panel at most this much, so ink text stays readable on them.
 HEAT_MAX = 0.42
+TEXTURE_OPACITY = {"light": 0.16, "dark": 0.12}   # must match .page-texture in app.css
 DEFAULT = "terminal"
 
 
@@ -95,6 +96,12 @@ def check():
                 r = ratio(t[fg], t[bg])
                 if r < mn:
                     fails.append(f"{slug}/{mode}: {fg} on {bg} {r:.2f} < {mn} ({what})")
+            # Text that sits on the page (footer, status line) over a contour line of the texture layer.
+            line = mix(t["tex"], t["paper"], TEXTURE_OPACITY[mode])
+            for fg in ("ink2", "muted"):
+                r = ratio(t[fg], line)
+                if r < 4.5:
+                    fails.append(f"{slug}/{mode}: {fg} over texture line {r:.2f} < 4.5")
             for pole in ("pos", "neg"):
                 r = ratio(t["ink"], mix(t[pole], t["panel"], HEAT_MAX))
                 if r < 4.5:

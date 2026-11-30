@@ -1,0 +1,27 @@
+[
+ {
+  "scope": "app",
+  "shape": "app screen",
+  "theme": "custom",
+  "axes": "light/grotesk/chromatic-amber",
+  "nav": "top bar, two tabs",
+  "signature": "sleeve board",
+  "imagery": "none (data)",
+  "prompt": "International and EM pod desk",
+  "sections": [
+   "regime",
+   "flags",
+   "sleeve board",
+   "proxy moves",
+   "unavailable",
+   "drivers",
+   "contributions",
+   "beta table",
+   "sign check",
+   "regime states"
+  ],
+  "waived": [],
+  "date": "2026-11-30",
+  "mode": "build"
+ }
+]
