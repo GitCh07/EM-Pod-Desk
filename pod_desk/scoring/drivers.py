@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 import numpy as np
 import pandas as pd
 
+from .. import mt_link
 from ..providers.free import yahoo
 from ..schema import Figure, Series
 from . import signal
@@ -35,6 +36,7 @@ class DriverRead:
     flags: list = field(default_factory=list)
     kind: str = "level"
     freq: str = "d"
+    z_source: str = "Computed here"
 
 
 def derive(a: Series, b: Series, op: str) -> Series:
@@ -111,7 +113,7 @@ def _load(cfg, store):
     return s, None
 
 
-def build_driver(cfg, store, today: date) -> DriverRead:
+def build_driver(cfg, store, today: date, mt_path=None, now=None) -> DriverRead:
     gid = f"driver.{cfg.id}"
     base = dict(id=cfg.id, label=cfg.label, role=cfg.role, sign_note=cfg.sign_note, kind=cfg.kind, freq=cfg.freq)
     s, why = _load(cfg, store)
@@ -134,6 +136,13 @@ def build_driver(cfg, store, today: date) -> DriverRead:
         r.z, r.short, r.long, r.vote = sig["z"], sig["short"], sig["long"], signal.vote(sig["z"])
     else:
         r.flags.append("Not enough history to score (needs 24 readings of the pace gap)")
+    mt = mt_link.mt_z(mt_path, cfg.mt_id, now=now) if cfg.mt_id else None
+    if mt:
+        msg = mt_link.reconcile(r.z, mt["z"])
+        if msg:
+            r.flags.append(msg)
+        r.z, r.vote = mt["z"], signal.vote(mt["z"])
+        r.z_source = f"Macro Terminal cache ({cfg.mt_id}, data to {mt['date']}, fetched {mt['fetched_at'][:16]})"
     if cfg.history_proxy:
         a, b = (store.get(yahoo.SOURCE, t) for t in cfg.history_proxy)
         if a and b and a.ok and b.ok:

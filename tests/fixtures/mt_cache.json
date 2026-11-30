@@ -1,0 +1,5 @@
+{"fetched_at": "2026-11-29T17:07:00-05:00", "fetched_ts": 1795039620.0,
+ "factors": [
+  {"id": "DFII10", "label": "10-year real yield", "group": "liquidity", "freq": "d", "kind": "level", "sign": -1, "unit": "%", "date": "2026-11-27", "stale": false, "value": 1.95, "short": 1.9, "long": 1.8, "z": 0.9, "score": -1},
+  {"id": "DGS2", "label": "2-year Treasury yield", "group": "liquidity", "freq": "d", "kind": "level", "sign": -1, "unit": "%", "date": "2026-11-27", "stale": false, "value": 3.5, "short": 3.5, "long": 3.6, "z": null, "score": null}
+ ]}
