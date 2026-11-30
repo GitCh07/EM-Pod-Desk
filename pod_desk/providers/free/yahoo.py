@@ -5,6 +5,8 @@ from datetime import datetime
 
 from ...schema import Series
 
+SOURCE = "Yahoo Finance via yfinance"
+
 
 def prices(ticker, start, adjusted=True, yf=None):
     if yf is None:
@@ -14,7 +16,7 @@ def prices(ticker, start, adjusted=True, yf=None):
     label = f"{ticker} {'adjusted close' if adjusted else 'close'}"
 
     def out(points, error=None, note=""):
-        return Series(sid, label, "Yahoo Finance via yfinance", f"https://finance.yahoo.com/quote/{ticker}", "$", "d",
+        return Series(sid, label, SOURCE, f"https://finance.yahoo.com/quote/{ticker}", "$", "d",
                       points, datetime.now(), note=note, error=error)
 
     try:
