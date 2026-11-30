@@ -1,0 +1,9 @@
+pandas>=2.2
+numpy>=1.26
+requests>=2.31
+statsmodels>=0.14
+scikit-learn>=1.4
+hmmlearn>=0.3
+yfinance>=0.2.50
+edgartools>=3.0
+pytest>=8.0

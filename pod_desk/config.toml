@@ -1,0 +1,295 @@
+# EM Pod Desk configuration. Everything tunable lives here; code reads it through pod_desk/config.py.
+
+provider = "free"            # providers/<name>/ — a later provider drops in by changing this one line
+port = 8770                  # the Macro Terminal uses 8765
+db_path = "data/cache.sqlite"
+snapshot_path = "data/snapshot.json"
+nightly_at = [2, 17]         # New York time
+history_start = "2000-01-01"
+# Path to the Macro Terminal's cache.json. Leave empty to compute every driver here.
+macro_terminal_cache = ""
+
+# Fetched but not sleeves: credit history proxy (EMHY vs IEI), regime HY input (EMHY), gold (GLD).
+aux_tickers = ["EMHY", "IEI", "GLD"]
+
+# OECD composite leading indicator query. Confirmed by `python -m pod_desk.probe`; if OECD renames
+# the dataflow, change it here only.
+[oecd]
+dataflow = "OECD.SDD.STES,DSD_STES@DF_CLI,4.1"
+key = "{area}.M.LI...AA...H"
+page = "https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_CLI&df[ag]=OECD.SDD.STES"
+
+# family = the index provider named in the spec table; the actual benchmark name is read from the
+# prospectus at refresh time (pod_desk/providers/free/edgar.py), never from here.
+[[sleeves]]
+id = "dm_exus"
+label = "Developed ex-US"
+proxy = "EFA"
+family = "MSCI"
+
+[[sleeves]]
+id = "dm_exus_ftse"
+label = "Developed ex-US (FTSE)"
+proxy = "VEA"
+family = "FTSE"
+
+[[sleeves]]
+id = "europe"
+label = "Europe"
+proxy = "IEUR"
+family = "MSCI"
+
+[[sleeves]]
+id = "eurozone"
+label = "Eurozone"
+proxy = "EZU"
+family = "MSCI"
+
+[[sleeves]]
+id = "japan"
+label = "Japan"
+proxy = "EWJ"
+family = "MSCI"
+
+[[sleeves]]
+id = "em_eq"
+label = "EM Equity"
+proxy = "EEM"
+family = "MSCI"
+
+[[sleeves]]
+id = "em_eq_ftse"
+label = "EM Equity (FTSE)"
+proxy = "VWO"
+family = "FTSE"
+
+[[sleeves]]
+id = "em_exchina"
+label = "EM ex-China"
+proxy = "EMXC"
+family = "MSCI"
+
+[[sleeves]]
+id = "em_hc"
+label = "EM Hard-Currency Sovereign"
+proxy = "EMB"
+family = "JPM"
+
+[[sleeves]]
+id = "em_hc_alt"
+label = "EM Hard-Currency Sovereign (Bloomberg)"
+proxy = "VWOB"
+family = "Bloomberg"
+
+[[sleeves]]
+id = "em_lc"
+label = "EM Local-Currency Sovereign"
+proxy = "EMLC"
+family = "JPM"
+
+[[sleeves]]
+id = "em_corp"
+label = "EM Corporates"
+proxy = "CEMB"
+family = "JPM"
+
+# Drivers. kind: how the Macro Terminal-style pace is read — "pct" (annualised % change) for price
+# indices, "level" (average level) for rates, spreads and vol. role: "score" feeds sleeve scores,
+# "display" is shown only. history_proxy: two tickers whose monthly total-return gap, negated, stands
+# in for the driver's monthly change in the beta fits (used when FRED history is too short).
+[[drivers]]
+id = "usd_em"
+label = "EM dollar index"
+source = "FRED"
+series = ["DTWEXEMEGS"]
+kind = "pct"
+freq = "d"
+role = "score"
+sign_note = "Up = stronger dollar against EM currencies."
+
+[[drivers]]
+id = "usd_afe"
+label = "Advanced-economy dollar index"
+source = "FRED"
+series = ["DTWEXAFEGS"]
+kind = "pct"
+freq = "d"
+role = "score"
+sign_note = "Up = stronger dollar against developed currencies."
+
+[[drivers]]
+id = "ust10"
+label = "10-year Treasury yield"
+source = "FRED"
+series = ["DGS10"]
+kind = "level"
+freq = "d"
+role = "score"
+sign_note = "Up = higher US nominal yields."
+
+[[drivers]]
+id = "ust10_real"
+label = "10-year real yield"
+source = "FRED"
+series = ["DFII10"]
+kind = "level"
+freq = "d"
+role = "score"
+mt_id = "DFII10"
+sign_note = "Up = higher US real yields."
+
+[[drivers]]
+id = "em_oas"
+label = "EM corporate spread (OAS)"
+source = "FRED"
+series = ["BAMLEMCBPIOAS"]
+kind = "level"
+freq = "d"
+role = "score"
+history_proxy = ["EMHY", "IEI"]
+sign_note = "Up = wider EM credit spreads."
+
+[[drivers]]
+id = "em_oas_asia"
+label = "EM corporate spread: Asia"
+source = "FRED"
+series = ["BAMLEMRACRPIASIAOAS"]
+kind = "level"
+freq = "d"
+role = "display"
+sign_note = "Up = wider spreads."
+
+[[drivers]]
+id = "em_oas_emea"
+label = "EM corporate spread: EMEA"
+source = "FRED"
+series = ["BAMLEMRECRPIEMEAOAS"]
+kind = "level"
+freq = "d"
+role = "display"
+sign_note = "Up = wider spreads."
+
+[[drivers]]
+id = "em_oas_latam"
+label = "EM corporate spread: Latin America"
+source = "FRED"
+series = ["BAMLEMRLCRPILAOAS"]
+kind = "level"
+freq = "d"
+role = "display"
+sign_note = "Up = wider spreads."
+
+[[drivers]]
+id = "em_oas_hy"
+label = "EM corporate spread: high yield"
+source = "FRED"
+series = ["BAMLEMHBHYCRPIOAS"]
+kind = "level"
+freq = "d"
+role = "display"
+sign_note = "Up = wider spreads."
+
+[[drivers]]
+id = "em_oas_bbb"
+label = "EM corporate spread: BBB"
+source = "FRED"
+series = ["BAMLEM2BRRBBBCRPIOAS"]
+kind = "level"
+freq = "d"
+role = "display"
+sign_note = "Up = wider spreads."
+
+[[drivers]]
+id = "em_oas_b"
+label = "EM corporate spread: B and lower"
+source = "FRED"
+series = ["BAMLEM4BRRBLCRPIOAS"]
+kind = "level"
+freq = "d"
+role = "display"
+sign_note = "Up = wider spreads."
+
+[[drivers]]
+id = "em_hy_minus_us_hy"
+label = "EM HY minus US HY spread"
+source = "FRED"
+series = ["BAMLEMHBHYCRPIOAS", "BAMLH0A0HYM2"]
+derive = "minus"
+kind = "level"
+freq = "d"
+role = "display"
+sign_note = "Up = EM high yield pricing more risk than US high yield."
+
+[[drivers]]
+id = "vxeem"
+label = "EM equity volatility (VXEEM)"
+source = "FRED"
+series = ["VXEEMCLS"]
+kind = "level"
+freq = "d"
+role = "score"
+sign_note = "Up = more expected EM equity volatility."
+
+[[drivers]]
+id = "em_vol_minus_vix"
+label = "EM vol minus VIX"
+source = "FRED"
+series = ["VXEEMCLS", "VIXCLS"]
+derive = "minus"
+kind = "level"
+freq = "d"
+role = "display"
+sign_note = "Up = EM-specific fear above US fear."
+
+[[drivers]]
+id = "oil"
+label = "Brent crude"
+source = "FRED"
+series = ["DCOILBRENTEU"]
+kind = "pct"
+freq = "d"
+role = "score"
+sign_note = "Up = higher oil price."
+
+[[drivers]]
+id = "copper"
+label = "Copper"
+source = "FRED"
+series = ["PCOPPUSDM"]
+kind = "pct"
+freq = "m"
+role = "score"
+sign_note = "Up = higher copper price."
+
+[[drivers]]
+id = "gold"
+label = "Gold (GLD price, proxy)"
+source = "Yahoo"
+series = ["GLD"]
+proxy_for = "gold spot price"
+kind = "pct"
+freq = "d"
+role = "score"
+sign_note = "Up = higher gold price."
+
+[[drivers]]
+id = "cli_china"
+label = "China leading indicator (OECD)"
+source = "OECD"
+series = ["CHN"]
+proxy_for = "China growth"
+kind = "level"
+freq = "m"
+role = "score"
+sign_note = "Up = stronger expected Chinese growth."
+
+[[drivers]]
+id = "cli_global"
+label = "G20 leading indicator (OECD)"
+source = "OECD"
+series = ["G20"]
+proxy_for = "global growth"
+kind = "level"
+freq = "m"
+role = "score"
+sign_note = "Up = stronger expected global growth."
