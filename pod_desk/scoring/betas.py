@@ -54,6 +54,13 @@ def _ols(y, x):
     return float(res.params[1]), float(res.tvalues[1])
 
 
+def _ridge(Xw, yw):
+    """Ridge on standardised columns: (coefficients, alpha, R²). Plain numpy in, so rolling fits stay fast."""
+    Xs = (Xw - Xw.mean(axis=0)) / Xw.std(axis=0, ddof=1)
+    m = RidgeCV(alphas=ALPHAS).fit(Xs, yw)
+    return m.coef_, float(m.alpha_), float(m.score(Xs, yw))
+
+
 def fit_betas(y: pd.Series, X: pd.DataFrame, window=WINDOW):
     data = X.join(y.rename("_y"), how="inner").dropna(subset=["_y"])
     if len(data) < window:
@@ -64,30 +71,35 @@ def fit_betas(y: pd.Series, X: pd.DataFrame, window=WINDOW):
     if not keep:
         return None
     Xw, yw = w[keep], w["_y"]
-    Xs = (Xw - Xw.mean()) / Xw.std(ddof=1)
-    model = RidgeCV(alphas=ALPHAS).fit(Xs.to_numpy(), yw.to_numpy())
+    coef, alpha, r2 = _ridge(Xw.to_numpy(), yw.to_numpy())
     full = {}
     for c in keep:
         both = data[[c, "_y"]].dropna()
         b, t = _ols(both["_y"], both[c])
         full[c] = (b, t, len(both))
-    return BetaFit(ridge={c: float(b) for c, b in zip(keep, model.coef_)},
+    return BetaFit(ridge={c: float(b) for c, b in zip(keep, coef)},
                    univariate={c: _ols(yw, Xw[c]) for c in keep},
-                   full_univariate=full, r2=float(model.score(Xs.to_numpy(), yw.to_numpy())), n=len(w),
-                   alpha=float(model.alpha_), start=w.index[0].date(), end=w.index[-1].date(), dropped=dropped)
+                   full_univariate=full, r2=r2, n=len(w),
+                   alpha=alpha, start=w.index[0].date(), end=w.index[-1].date(), dropped=dropped)
 
 
 def rolling_scores(y, X, Z, window=WINDOW):
-    """Score at each month-end t: betas fit on the window ending t, times each driver's z as of t."""
+    """Score at each month-end t: ridge betas fit on the window ending t, times each driver's z as of t.
+    Same ridge as fit_betas (checked in tests); numpy only, because this runs thousands of fits."""
+    cols = list(X.columns)
     data = X.join(y.rename("_y"), how="inner").dropna(subset=["_y"])
+    Zm = Z.reindex(index=data.index, columns=cols).to_numpy()
+    Xm, ym = data[cols].to_numpy(), data["_y"].to_numpy()
     out = {}
     for i in range(window - 1, len(data)):
-        t = data.index[i]
-        if t not in Z.index or Z.loc[t, list(X.columns)].isna().any():
+        zt = Zm[i]
+        if np.isnan(zt).any():
             continue
-        f = fit_betas(data["_y"].iloc[:i + 1], data[list(X.columns)].iloc[:i + 1], window)
-        if f:
-            out[t] = sum(b * Z.loc[t, c] for c, b in f.ridge.items())
+        Xw, yw = Xm[i - window + 1:i + 1], ym[i - window + 1:i + 1]
+        if np.isnan(Xw).any() or (Xw.std(axis=0, ddof=1) == 0).any():
+            continue
+        coef, _, _ = _ridge(Xw, yw)
+        out[data.index[i]] = float(coef @ zt)
     return pd.Series(out, dtype=float)
 
 
