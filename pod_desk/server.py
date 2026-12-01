@@ -5,7 +5,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+import logging
+
 from .config import ROOT
+from .jsonsafe import clean
+
+log = logging.getLogger("pod_desk")
 
 STATIC = ROOT / "static"
 
@@ -33,7 +38,7 @@ def make_server(cfg, refresher, port, static_dir=STATIC, watch=None):
             self.wfile.write(data)
 
         def _json(self, obj, code=200):
-            self._send(code, json.dumps(obj))
+            self._send(code, json.dumps(clean(obj), allow_nan=False))
 
         def do_GET(self):
             if self._foreign():
@@ -43,7 +48,11 @@ def make_server(cfg, refresher, port, static_dir=STATIC, watch=None):
                 p = Path(cfg.snapshot_path)
                 return self._send(200, p.read_bytes()) if p.exists() else self._json({"status": "building"})
             if path == "/api/watchlist":
-                return self._json({"items": watch.items() if watch else []})
+                try:
+                    return self._json({"items": watch.items() if watch else []})
+                except Exception as e:   # say what broke instead of dropping the connection
+                    log.exception("watchlist")
+                    return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
             if path == "/api/status":
                 return self._json({**refresher.status(), "secrets_missing": cfg.secrets_missing})
             if path == "/":

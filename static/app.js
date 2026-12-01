@@ -291,7 +291,18 @@ function betas(s, metric) {
 // ---------- watchlist data ----------
 async function loadWatch() {
   clearTimeout(watchTimer);
-  try { WATCH = (await (await fetch("/api/watchlist", { cache: "no-store" })).json()).items || []; } catch { return; }
+  let watchError = "";
+  try {
+    const r = await fetch("/api/watchlist", { cache: "no-store" }), j = await r.json();
+    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    WATCH = j.items || [];
+  } catch (e) { watchError = e.message; }
+  if (watchError) {   // never show "No funds yet" when the list simply failed to load
+    const box = $("#wcards");
+    if (box) box.innerHTML = `<div class="card glass empty" role="alert"><h2>Couldn't load the watchlist</h2><p>${esc(watchError)}. The terminal running the desk shows the details.</p><p><button class="btn" type="button" id="wretry">Try again</button></p></div>`;
+    $("#wretry")?.addEventListener("click", loadWatch);
+    return;
+  }
   const b = $("#b-watch"); b.hidden = !WATCH.length; b.textContent = WATCH.length;
   if (cur === "watchlist") drawWatch();
   if (WATCH.some((w) => w.status === "pending")) watchTimer = setTimeout(loadWatch, 4000);

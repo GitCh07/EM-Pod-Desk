@@ -77,8 +77,13 @@ export function initInfoIcons() {
     if (!e.target.closest?.(".info-wrap")) closeAll();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
-  addEventListener("scroll", () => closeAll(), { passive: true, capture: true });
-  addEventListener("resize", () => closeAll());
+  // follow the button when the page scrolls (focusing by keyboard scrolls too), rather than closing
+  const follow = () => document.querySelectorAll('button.info[aria-expanded="true"]').forEach((b) => {
+    const t = tipOf(b);
+    if (b.isConnected && t) place(b, t); else closeAll();
+  });
+  addEventListener("scroll", follow, { passive: true, capture: true });
+  addEventListener("resize", follow);
 }
 
 // Fill every <span class="info-slot" data-glossary="..."> in the static page.

@@ -4,6 +4,7 @@ import sqlite3
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from .jsonsafe import clean
 from .schema import Series
 
 SCHEMA = """
@@ -60,7 +61,7 @@ class Store:
 
     def put_kv(self, key, obj):
         with self._db() as db:
-            db.execute("INSERT OR REPLACE INTO kv VALUES (?,?,?)", (key, json.dumps(obj), datetime.now().isoformat()))
+            db.execute("INSERT OR REPLACE INTO kv VALUES (?,?,?)", (key, json.dumps(clean(obj), allow_nan=False), datetime.now().isoformat()))
 
     def put_snapshot(self, js):
         with self._db() as db:

@@ -118,3 +118,17 @@ def test_versus_fees_and_holdings(built):
     assert v["fee"] == 0.85 and v["fee_gap"] == pytest.approx(0.15)
     assert card["holdings"]["countries"][0]["name"] == "China"
     assert analyse(cfg, FakeProvider(), store, "EEM", TODAY)["versus"]["is_proxy"]
+
+
+def test_nan_in_a_card_never_breaks_the_page(built):
+    cfg, store, _ = built
+    w = Watchlist(cfg, FakeProvider(), store)
+    store.put_kv("watchlist", dict(tickers=["NANX"]))
+    store.put_kv("watchlist:NANX", dict(v=3, ticker="NANX", status="ready", unavailable=None, vol=dict(value=float("nan"))))
+    srv = server.make_server(cfg, R(), 0, watch=w)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    with urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/api/watchlist") as r:
+        body = r.read().decode()
+    assert "NaN" not in body and json.loads(body)["items"][0]["vol"]["value"] is None
+    srv.shutdown()
+    store.put_kv("watchlist", dict(tickers=[]))

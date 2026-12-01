@@ -231,7 +231,12 @@ class Watchlist:
     def items(self):
         out = []
         for t in tickers(self.store):
-            got = self.store.get_kv(f"{KEY}:{t}")
+            try:
+                got = self.store.get_kv(f"{KEY}:{t}")
+            except Exception as e:
+                got = None
+                out.append(dict(ticker=t, status="ready", unavailable=f"Saved card unreadable ({type(e).__name__}); refresh to rebuild"))
+                continue
             if got:
                 got = {k: v for k, v in got.items() if k != "_saved_at"} | {"saved_at": got["_saved_at"]}
             out.append(got or dict(ticker=t, status="pending"))
@@ -261,7 +266,12 @@ class Watchlist:
             log.exception("watchlist %s", t)
             card = dict(ticker=t, status="ready", unavailable=f"Could not analyse {t}: {type(e).__name__}: {e}")
         if t in tickers(self.store):
-            self.store.put_kv(f"{KEY}:{t}", card)
+            try:
+                self.store.put_kv(f"{KEY}:{t}", card)
+            except Exception as e:
+                log.exception("watchlist save %s", t)
+                self.store.put_kv(f"{KEY}:{t}", dict(v=VERSION, ticker=t, status="ready",
+                                                     unavailable=f"Could not save {t}'s card: {type(e).__name__}: {e}"))
 
     def upgrade(self):
         """Rebuild cards saved by an older version, in the background, so new fields show without a refresh."""

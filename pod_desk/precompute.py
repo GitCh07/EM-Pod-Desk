@@ -12,6 +12,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import snapshot
+from .jsonsafe import clean
 
 NY = ZoneInfo("America/New_York")
 log = logging.getLogger("pod_desk")
@@ -20,7 +21,7 @@ log = logging.getLogger("pod_desk")
 def write_atomic(path, obj):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(obj, default=str)
+    text = json.dumps(clean(json.loads(json.dumps(obj, default=str))), allow_nan=False)
     fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
     with os.fdopen(fd, "w") as f:
         f.write(text)
