@@ -476,8 +476,20 @@ function drawAscii() {
 let rt;
 addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawAscii, 150); });
 
+// ---------- links to other sites open in a new tab, so the desk stays where you left it ----------
+function externalLinks(root) {
+  root.querySelectorAll?.('a[href^="http"]:not([target])').forEach((a) => {
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.insertAdjacentHTML("beforeend", '<span class="visually-hidden"> (opens in a new tab)</span>');
+  });
+}
+new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && externalLinks(n.matches?.("a") ? n.parentNode : n))))
+  .observe(document.body, { childList: true, subtree: true });
+
 // ---------- boot ----------
 (async function main() {
+  externalLinks(document);
   drawAscii();
   initInfoIcons();
   initHover($("#hover-tip"));

@@ -143,3 +143,14 @@ def test_guide_search(page):
     pg.fill("#glq", "zzzz")
     assert pg.locator("#glnone").is_visible()
     assert not errors, errors
+
+
+def test_external_links_open_in_new_tab(page):
+    pg, errors = page
+    pg.click('a.nav[data-p="overview"]')
+    pg.wait_for_selector(".sleeve")
+    bad = pg.evaluate("""() => [...document.querySelectorAll('a[href^="http"]')]
+        .filter((a) => a.target !== '_blank' || !a.rel.includes('noopener')).map((a) => a.href)""")
+    assert pg.locator('a[href^="http"]').count() > 0 and bad == []
+    assert pg.evaluate("[...document.querySelectorAll('a.nav')].every((a) => !a.target)")   # the desk's own pages stay in this tab
+    assert not errors, errors
