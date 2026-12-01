@@ -1,7 +1,8 @@
 #!/bin/bash
-# Double-click to start the desk. First run installs the Python packages it needs.
+# Starts the desk. Same as running these lines yourself in any terminal (Terminal, Antigravity, VS Code).
 cd "$(dirname "$0")"
-if [ ! -f .env ]; then cp .env.example .env; open -e .env; echo "Add your FRED key and your name + email to .env, save it, then double-click this file again."; exit 0; fi
-if ! command -v python3 >/dev/null; then echo "Python isn't installed. Get it from python.org (3.11 or newer), then double-click this again."; exit 1; fi
-python3 -m pip install -q -r requirements.txt || python3 -m pip install -q --user -r requirements.txt
-python3 -m pod_desk
+if [ ! -f .env ]; then cp .env.example .env; open -e .env; echo "Add your FRED key and your name + email to .env, save it, then start this again."; exit 0; fi
+if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then echo "Needs Python 3.11 or newer (python3 --version shows yours). Get it from python.org."; exit 1; fi
+[ -d .venv ] || python3 -m venv .venv
+.venv/bin/python -m pip install -q -r requirements.txt
+.venv/bin/python -m pod_desk

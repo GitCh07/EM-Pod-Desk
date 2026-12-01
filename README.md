@@ -8,17 +8,24 @@ This is **Phase 1**: drivers, regime, Overview, Drivers, Regime and Sources page
 
 ## Start it on your Mac
 
-1. Download `EM-Pod-Desk.zip`, double-click it so it unzips into **Downloads**.
-2. Open the **EM-Pod-Desk** folder, right-click **Start EM Pod Desk.command**, choose **Open**, then **Open** again (Mac asks once because the file came from the internet).
-3. The first time, it opens a file called `.env` in TextEdit. Fill in two lines, save, close it, and double-click **Start EM Pod Desk.command** again:
+The desk is a small Python program that runs on your Mac and shows its page in your browser at http://127.0.0.1:8770. A terminal is only where that program runs; any terminal works, including the one inside Antigravity.
+
+**In Antigravity (easiest):**
+1. File > Open Folder > **Downloads/EM-Pod-Desk**.
+2. First time only: copy `.env.example` to a new file named `.env` in the same folder and fill in two lines:
    - `FRED_API_KEY=` your 32-character key from fredaccount.stlouisfed.org/apikeys
-   - `EDGAR_USER_AGENT=` your name and email, e.g. `Tyler Smith tyler@example.com`. No SEC account needed; the SEC just asks who is calling.
+   - `EDGAR_USER_AGENT=` your name and email, e.g. `Tyler Smith tyler@example.com` (no SEC account needed; the SEC just asks who is calling)
+3. Open the terminal (Terminal > New Terminal) and paste:
+   ```bash
+   ./"Start EM Pod Desk.command"
+   ```
+   The first run sets up its own Python packages in a `.venv` folder, then opens the page. The first data build takes a few minutes; the page says when it's ready.
 
-A Terminal window opens, installs what it needs the first time, and opens http://127.0.0.1:8770. The first build takes a few minutes; the page tells you when it's ready. It refreshes every night at 2:17 AM New York time, and **Refresh now** runs one any time.
+**To stop it:** click in that terminal and press Ctrl+C. **To remove it:** delete the folder.
 
-**To stop it:** close that Terminal window. **To remove it:** delete the folder.
+**Double-clicking the Start file instead:** macOS blocks it the first time. Click **Done**, open System Settings > Privacy & Security, scroll down to the line about "Start EM Pod Desk.command" and click **Open Anyway**.
 
-If Python isn't found, install it from python.org (3.11 or newer).
+It refreshes every night at 2:17 AM New York time while it's running, and **Refresh now** runs one any time. Needs Python 3.11 or newer (`python3 --version`).
 
 ## What you're looking at
 
