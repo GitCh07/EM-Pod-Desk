@@ -40,6 +40,7 @@ def main(argv=sys.argv[1:]):
             last = None
     refresher = Refresher(job, cfg.nightly_at, last_built=last)
     threading.Thread(target=refresher.loop, daemon=True).start()
+    watch.upgrade()
     srv = make_server(cfg, refresher, cfg.port, watch=watch)
     url = f"http://127.0.0.1:{cfg.port}"
     print(f"EM Pod Desk on {url}  (Ctrl+C to stop)")

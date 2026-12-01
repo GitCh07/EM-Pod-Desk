@@ -82,3 +82,13 @@ def test_watchlist_api(built):
         assert [i["ticker"] for i in json.loads(r.read())["items"]] == ["VWO"]
     assert post({"action": "remove", "ticker": "VWO"}) == (200, {"status": "removed"})
     srv.shutdown()
+
+
+def test_price_hidden_when_close_and_adjusted_disagree():
+    from datetime import date, datetime
+    from pod_desk.schema import Series
+    from pod_desk.watchlist import _price
+    mk = lambda sid, v: Series(sid, sid, "Yahoo Finance via yfinance", "u", "$", "d", [(date(2026, 11, 30), v)], datetime.now())
+    assert _price(mk("X:close", 16.83), mk("X", 16.83), "u")["value"] == 16.83
+    bad = _price(mk("X:close", 16.83), mk("X", 18.40), "u")
+    assert bad["value"] is None and "disagree" in bad["unavailable"]

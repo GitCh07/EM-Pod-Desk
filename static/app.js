@@ -160,7 +160,8 @@ const PAGES = {
       `<div class="card glass${rise(0)}"><form id="wform" class="addrow" novalidate>
         <label for="wtick">Ticker</label>
         <input id="wtick" class="field" name="ticker" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="As shown on Yahoo Finance, e.g. EMB" aria-describedby="wmsg">
-        <button class="btn dark" type="submit">Add to watchlist</button></form>
+        <button class="btn dark" type="submit">Add to watchlist</button>
+        <button class="btn" type="button" id="wfoldall" hidden>Collapse all</button></form>
         <p id="wmsg" class="cap" role="status"></p></div>
       <div class="grid g-funds mt" id="wcards"></div>`;
     $("#wform").addEventListener("submit", async (e) => {
@@ -262,11 +263,24 @@ async function loadWatch() {
   if (WATCH.some((w) => w.status === "pending")) watchTimer = setTimeout(loadWatch, 4000);
 }
 
+const COLLAPSED = new Set((() => { try { return JSON.parse(localStorage.getItem("pod-collapsed") || "[]"); } catch { return []; } })());
+const saveCollapsed = () => save("collapsed", JSON.stringify([...COLLAPSED]));
+const tidy = (t) => (t && t === t.toUpperCase() ? t.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : t);
+const ICON_X = '<svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const ICON_CHEV = '<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
+
 function fundCard(w, i) {
-  const x = `<button class="orb sm" type="button" data-remove="${esc(w.ticker)}" aria-label="Remove ${esc(w.ticker)} from the watchlist"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>`;
-  const top = `<div class="top3"><div><div class="name">${esc(w.name || w.ticker)}</div><div class="bm"><a href="${esc(w.url || `https://finance.yahoo.com/quote/${w.ticker}`)}">${esc(w.ticker)} on Yahoo Finance</a></div></div>${x}</div>`;
+  const t = esc(w.ticker), shut = COLLAPSED.has(w.ticker);
+  const x = `<button class="orb sm" type="button" data-remove="${t}" aria-label="Remove ${t} from the watchlist">${ICON_X}</button>`;
+  const fold = w.status === "ready" && !w.unavailable ? `<button class="orb sm fold" type="button" data-fold="${t}" aria-expanded="${!shut}" aria-controls="fb-${t}" aria-label="${shut ? "Expand" : "Collapse"} ${t}">${ICON_CHEV}</button>` : "";
+  const cls = tidy(w.class_name);
+  const top = `<div class="top3"><div><div class="name">${esc(w.name || w.ticker)}</div><div class="bm">${cls ? `${esc(cls)}, ` : ""}<a href="${esc(w.url || `https://finance.yahoo.com/quote/${w.ticker}`)}">${t} on Yahoo Finance</a></div></div><div class="acts">${fold}${x}</div></div>`;
   if (w.status === "pending") return `<div class="card glass fund${rise(i)}">${top}<span class="shim mt" aria-hidden="true"></span><p class="cap mt">Getting prices from Yahoo Finance and the prospectus from SEC EDGAR. This takes up to a minute.</p></div>`;
   if (w.unavailable) return `<div class="card glass fund${rise(i)}">${top}<p class="cap mt">${un(w.unavailable)}</p></div>`;
+  return fundBody(w, i, top, shut);
+}
+
+function fundBody(w, i, top, shut) {
   const R = w.returns, bm = w.benchmark || {};
   const stat = (lbl, f) => `<div><small>${lbl}</small><b class="tnum">${fig(f, 1, { signed: true, suffix: "%" })}</b></div>`;
   const bmLine = bm.index_name ? `Tracks ${esc(bm.index_name)}, per its <a href="${esc(bm.filing_url)}">${esc(bm.form)} of ${esc(bm.filing_date)}</a> ${info("watch.benchmark")}`
@@ -275,7 +289,12 @@ function fundCard(w, i) {
   const rg = w.regimes || {};
   const reg = rg.rows ? `<table class="tbl mini"><thead><tr><th scope="col">State</th><th scope="col" class="num">Weeks</th><th scope="col" class="num">Return / yr</th><th scope="col" class="num">Vol</th></tr></thead><tbody>${
     rg.rows.map((r) => `<tr><th scope="row">${esc(r.state)}</th><td class="num">${r.weeks}</td>${r.ret === null ? `<td class="num muted" colspan="2">Under ${rg.min_weeks} weeks</td>` : `<td class="num">${fmt(r.ret, 1, true)}%</td><td class="num">${fmt(r.vol, 1)}%</td>`}</tr>`).join("")}</tbody></table><p class="cap">Weeks ${esc(rg.start)} to ${esc(rg.end)}.</p>` : un(rg.unavailable || "not computed");
-  return `<div class="card glass fund${rise(i)}">${top}
+  const docs = [w.docs_url ? `<a href="${esc(w.docs_url)}">Issuer's fund documents</a>` : "", bm.filing_url ? `<a href="${esc(bm.filing_url)}">Summary prospectus</a>` : "",
+    w.sec_url ? `<a href="${esc(w.sec_url)}">All SEC filings</a>` : ""].filter(Boolean);
+  const short = (f) => (f && f.value !== null && f.value !== undefined ? `${fmt(f.value, 1, true)}%` : "n/a");
+  return `<div class="card glass fund${shut ? " shut" : ""}${rise(i)}">${top}
+    <p class="fsum tnum"${shut ? "" : " hidden"}><b>${fig(w.price, 2, { prefix: "$" })}</b><span>1M ${short(R.m1)}</span><span>YTD ${short(R.ytd)}</span><span>1Y ${short(R.y1)}</span></p>
+    <div class="fbody" id="fb-${esc(w.ticker)}"${shut ? " hidden" : ""}>
     <div class="big"><b class="tnum">${fig(w.price, 2, { prefix: "$" })}</b><span class="cap">${w.price?.asof ? `close ${esc(w.price.asof)}` : ""} ${info("watch.price")}</span></div>
     <p class="bm">${bmLine}</p>
     <h3 class="sub3">Returns ${info("watch.returns")}</h3>
@@ -285,7 +304,9 @@ function fundCard(w, i) {
     <div class="fstats two"><div><small>Volatility, 3Y ${info("watch.vol")}</small><b class="tnum">${fig(w.vol, 1, { suffix: "%" })}</b></div><div><small>Worst drawdown, 5Y ${info("watch.max_dd")}</small><b class="tnum">${fig(w.max_dd, 1, { suffix: "%" })}</b></div></div>
     <h3 class="sub3">Moves most like ${info("watch.closest")}</h3>${close}
     <h3 class="sub3">Record by regime ${info("watch.regimes")}</h3>${reg}
-    <p class="cap mt">Prices from ${esc(w.first_date)}. Checked ${esc(timeOf(w.saved_at))}.</p></div>`;
+    <h3 class="sub3">Documents ${info("watch.docs")}</h3>
+    <p class="docs">${docs.length ? docs.join("") : un("No documents link found in the prospectus")}</p>
+    <p class="cap mt">Prices from ${esc(w.first_date)}. Checked ${esc(timeOf(w.saved_at))}.</p></div></div>`;
 }
 
 function drawWatch() {
@@ -293,8 +314,27 @@ function drawWatch() {
   if (!box) return;
   box.innerHTML = WATCH.length ? WATCH.map(fundCard).join("") :
     `<div class="card glass empty"><h2>No funds yet</h2><p>Add a mutual fund or ETF ticker above. The desk fetches its prices and prospectus, then keeps it updated with each refresh.</p></div>`;
+  box.querySelectorAll("[data-fold]").forEach((b) => b.addEventListener("click", () => {
+    const t = b.dataset.fold, card = b.closest(".fund"), open = b.getAttribute("aria-expanded") !== "true";
+    if (open) COLLAPSED.delete(t); else COLLAPSED.add(t);
+    saveCollapsed();
+    card.classList.toggle("shut", !open);
+    card.querySelector(".fbody").hidden = !open;
+    card.querySelector(".fsum").hidden = open;
+    b.setAttribute("aria-expanded", String(open));
+    b.setAttribute("aria-label", `${open ? "Collapse" : "Expand"} ${t}`);
+  }));
+  const all = $("#wfoldall");
+  if (all) {
+    const ready = WATCH.filter((w) => w.status === "ready" && !w.unavailable).map((w) => w.ticker);
+    all.hidden = !ready.length;
+    const allShut = ready.length && ready.every((t) => COLLAPSED.has(t));
+    all.textContent = allShut ? "Expand all" : "Collapse all";
+    all.onclick = () => { ready.forEach((t) => (allShut ? COLLAPSED.delete(t) : COLLAPSED.add(t))); saveCollapsed(); drawWatch(); };
+  }
   box.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", async () => {
     const t = b.dataset.remove;
+    COLLAPSED.delete(t); saveCollapsed();
     try {
       await fetch("/api/watchlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "remove", ticker: t }) });
       $("#wmsg").textContent = `${t} removed.`;

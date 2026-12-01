@@ -16,6 +16,7 @@ from .schema import Figure
 log = logging.getLogger("pod_desk")
 TICKER = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
 KEY = "watchlist"
+VERSION = 2               # bump when a card gains fields; older saved cards are rebuilt at start
 MIN_WEEKS_CORR = 100      # about two years of common weekly returns before naming a closest sleeve
 MIN_WEEKS_STATE = 26      # half a year in a regime state before showing the fund's record there
 YH = "https://finance.yahoo.com/quote/{}"
@@ -70,14 +71,16 @@ def analyse(cfg, provider, store, ticker, today=None):
     raw = provider.prices(ticker, cfg.history_start, adjusted=False)
     store.put(adj), store.put(raw)
     bm = benchmarks(provider, store, [ticker])[ticker]
-    out = dict(ticker=ticker, name=bm.get("fund_name"), url=url, benchmark=bm, status="ready", unavailable=None)
+    out = dict(v=VERSION, ticker=ticker, name=bm.get("fund_name"), class_name=bm.get("class_name"), url=url, benchmark=bm,
+               docs_url=bm.get("docs_url"), status="ready", unavailable=None,
+               sec_url=(f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={bm['series_id']}&type=497&dateb=&owner=include&count=40"
+                        if bm.get("series_id") else None))
     if not adj.ok:
         out["unavailable"] = f"No prices from Yahoo Finance for {ticker}: {adj.error}"
         return out
     last = adj.points[-1]
     out["first_date"] = adj.points[0][0].isoformat()
-    out["price"] = (Figure(raw.points[-1][1], "$", yahoo.SOURCE, url, raw.asof, glossary_id="watch.price").to_dict() if raw.ok
-                    else Figure.unavailable_because(f"No close: {raw.error}", glossary_id="watch.price").to_dict())
+    out["price"] = _price(raw, adj, url)
     out["returns"] = {
         "m1": _ret(adj, 30, gid="watch.returns"), "m3": _ret(adj, 91, gid="watch.returns"),
         "ytd": _ret(adj, since=date(last[0].year - 1, 12, 31), gid="watch.returns"),
@@ -97,6 +100,19 @@ def analyse(cfg, provider, store, ticker, today=None):
     out["closest"] = _closest(cfg, store, w3)
     out["regimes"] = _regimes(store, wk)
     return out
+
+
+def _price(raw, adj, url):
+    """Last close, shown only when it agrees with the adjusted series' last value for the same day (Yahoo's
+    adjusted close equals the close on the latest day, since adjustments only reach back in time)."""
+    gid = "watch.price"
+    if not raw.ok:
+        return Figure.unavailable_because(f"No close: {raw.error}", glossary_id=gid).to_dict()
+    (d0, c), (d1, a) = raw.points[-1], adj.points[-1]
+    if d0 != d1 or abs(c / a - 1) > 0.001:
+        return Figure.unavailable_because(f"Yahoo's close ({c:.2f} on {d0}) and adjusted close ({a:.2f} on {d1}) disagree; "
+                                          "check the fund's Yahoo page", glossary_id=gid).to_dict()
+    return Figure(c, "$", yahoo.SOURCE, url, d0, glossary_id=gid).to_dict()
 
 
 def _closest(cfg, store, w3):
@@ -175,6 +191,12 @@ class Watchlist:
             card = dict(ticker=t, status="ready", unavailable=f"Could not analyse {t}: {type(e).__name__}: {e}")
         if t in tickers(self.store):
             self.store.put_kv(f"{KEY}:{t}", card)
+
+    def upgrade(self):
+        """Rebuild cards saved by an older version, in the background, so new fields show without a refresh."""
+        old = [t for t in tickers(self.store) if (self.store.get_kv(f"{KEY}:{t}") or {}).get("v") != VERSION]
+        if old:
+            threading.Thread(target=lambda: [self._run(t) for t in old], daemon=True).start()
 
     def refresh_all(self):
         for t in tickers(self.store):

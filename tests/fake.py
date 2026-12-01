@@ -55,10 +55,13 @@ class FakeProvider:
         d = bdays(first, self.end)
         vals = _wave(ticker, len(d), 50, 4, drift=0.00012)
         if not adjusted:
-            vals = [v * 0.8 for v in vals]
+            n = len(vals)   # unadjusted sits above adjusted in the past and equals it on the latest day, as on Yahoo
+            vals = [v * (1 + 0.25 * (n - 1 - i) / (n - 1)) for i, v in enumerate(vals)]
         return Series(ticker if adjusted else f"{ticker}:close", ticker, yahoo.SOURCE, f"https://finance.yahoo.com/quote/{ticker}",
                       "$", "d", list(zip(d, vals)), datetime.now())
 
     def benchmark(self, ticker, store=None):
         return dict(ticker=ticker, index_name=f"Test {ticker} Index", excerpt="seeks to track the Test Index",
-                    filing_url="https://www.sec.gov/test", filing_date="2026-03-01", form="497K", error=None)
+                    filing_url="https://www.sec.gov/test", filing_date="2026-03-01", form="497K", error=None,
+                    fund_name=f"Test {ticker} Fund", class_name="CLASS I SHARES", series_id="S000000001",
+                    docs_url="https://funds.example.com/docs")

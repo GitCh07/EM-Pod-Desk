@@ -46,3 +46,18 @@ def test_nonpositive_dropped_with_note():
     s = yahoo.prices("EEM", date(2020, 1, 1), yf=FakeYF(df))
     assert all(v > 0 and math.isfinite(v) for _, v in s.points) and len(s.points) == 3
     assert "dropped 1" in s.note
+
+
+def test_one_download_serves_both_series(monkeypatch):
+    calls = []
+
+    class YF(FakeYF):
+        def Ticker(self, t):
+            calls.append(t)
+            return FakeTicker(frame())
+    import sys, types
+    monkeypatch.setitem(sys.modules, "yfinance", YF(None))
+    yahoo._RECENT.clear()
+    a = yahoo.prices("EEM", date(2020, 1, 1))
+    c = yahoo.prices("EEM", date(2020, 1, 1), adjusted=False)
+    assert calls == ["EEM"] and a.ok and c.ok

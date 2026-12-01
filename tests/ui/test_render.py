@@ -115,6 +115,16 @@ def test_watchlist_add_and_remove(page):
     pg.wait_for_selector(".fund .fstats", timeout=30000)
     assert "EEM" in pg.locator(".fund").first.inner_text()
     assert pg.locator("#b-watch").inner_text() == "1"
+    card = pg.locator(".fund").first
+    assert "Test EEM Fund" in card.inner_text() and "Class I Shares" in card.inner_text()
+    assert card.locator(".docs a").count() == 3
+    card.locator("[data-fold]").click()
+    assert card.locator(".fbody").is_hidden() and card.locator(".fsum").is_visible()
+    pg.reload()
+    pg.wait_for_selector(".fund .fsum")
+    assert pg.locator(".fund .fbody").first.is_hidden()   # remembered after a reload
+    pg.locator("[data-fold]").first.click()
+    assert pg.locator(".fund .fbody").first.is_visible()
     pg.fill("#wtick", "<x>")
     pg.click("#wform button[type=submit]")
     pg.wait_for_function("document.querySelector('#wmsg').textContent.includes('Yahoo Finance shows it')")

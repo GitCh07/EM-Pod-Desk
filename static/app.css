@@ -296,8 +296,17 @@ button.info svg path{stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 .field::placeholder{color:var(--muted)}
 .addrow .field{flex:1 1 260px;max-width:380px;text-transform:uppercase}
 .addrow .field:placeholder-shown{text-transform:none}
-.g-funds{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+.g-funds{grid-template-columns:repeat(auto-fill,minmax(340px,1fr));align-items:start}
 .fund .orb.sm{width:32px;height:32px;flex:none}
+.fund .acts{display:flex;gap:6px;flex:none}
+.fund .chev{transition:transform var(--dur-short) var(--ease-out)}
+.fund.shut .chev{transform:rotate(-90deg)}
+.fsum{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin:12px 0 0;font-size:13px;color:var(--ink-2)}
+.fsum b{font-size:18px;color:var(--ink)}
+.docs{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.docs a{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:var(--r-pill);border:1px solid var(--btn-line);background:var(--btn-bg);font-size:12.5px;font-weight:600;color:var(--ink);text-decoration:none}
+.docs a:hover{background:var(--btn-hover)}
+#wfoldall{margin-left:auto}
 .fund .orb.sm .i{width:16px;height:16px}
 .fund .big .cap{display:inline-flex;align-items:center;gap:4px}
 .fund>.bm{margin:0 0 12px;display:block}

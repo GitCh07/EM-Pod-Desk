@@ -502,5 +502,12 @@
   "how": "",
   "read": "Proxy: iShares J.P. Morgan EM Corporate Bond ETF (CEMB), which moves with US yields, EM credit spreads and company health.",
   "source": "Proxy ETF from the desk's config; the index it tracks is read from its prospectus on SEC EDGAR"
+ },
+ "watch.docs": {
+  "title": "Fund documents",
+  "what": "Links to the fund's own document page, its latest summary prospectus and its SEC filing list.",
+  "how": "The document page is the web address the summary prospectus must print on its cover, where issuers post the prospectus, reports and usually the factsheet.",
+  "read": "Factsheets are issuer PDFs with no common address, so the desk links the page the fund itself names rather than guessing one.",
+  "source": "SEC EDGAR"
  }
 }
