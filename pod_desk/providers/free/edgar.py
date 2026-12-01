@@ -7,8 +7,10 @@ from datetime import date, datetime, timedelta
 CACHE_DAYS = 30
 CUE = re.compile(r"\b(?:track|replicate)", re.I)
 # "of the <Capitalised Words ... Index>" within a short window after the cue. Words may be J.P., GBI-EM, 100.
-NAME = re.compile(r"\bof (?:the )?((?:[A-Z0-9][\w.&'’/\-]*\s)+?Index)\b")
+NAME = re.compile(r"\bof (?:the )?([A-Z0-9][\w.&'’/\-]*\s(?:(?:[A-Z0-9][\w.&'’/\-]*|ex|and|de)\s)*?Index)\b")
 WINDOW = 250
+# Words that start a placeholder, not a real index name ("the Underlying Index", "its Target Index").
+GENERIC = {"Underlying", "Target", "Benchmark", "Reference", "Index", "Fund", "Fund's", "Primary", "Secondary"}
 
 
 def _clean(s):
@@ -21,9 +23,10 @@ def extract_index_name(text):
     text = _clean(text)
     for cue in CUE.finditer(text):
         window = text[cue.start():cue.start() + WINDOW]
-        m = NAME.search(window)
-        if m:
-            return m.group(1).strip(), window[:m.end() + 40]
+        for m in NAME.finditer(window):
+            name = m.group(1).strip()
+            if name.split()[0] not in GENERIC:
+                return name, window[:m.end() + 40]
     return None
 
 

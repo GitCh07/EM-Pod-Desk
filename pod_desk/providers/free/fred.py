@@ -1,4 +1,5 @@
 """FRED (St. Louis Fed) via its JSON API. Needs FRED_API_KEY."""
+import re
 import time
 from datetime import date, datetime
 
@@ -35,9 +36,21 @@ def _get(http, path, params, key, sleep):
         raise RuntimeError(f"FRED HTTP {r.status_code}: {msg}".replace(key, "***"))
 
 
+KEY_RE = re.compile(r"[a-z0-9]{32}")
+
+
+def clean_key(key):
+    """FRED keys are 32 lowercase letters and digits. Trim stray spaces and quotes; lower-case is safe."""
+    return (key or "").strip().strip('"').strip("'").lower()
+
+
 def fetch(key, id, start, http=requests, sleep=time.sleep):
     if not key:
         return _err(id, "FRED_API_KEY not set")
+    key = clean_key(key)
+    if not KEY_RE.fullmatch(key):
+        return _err(id, f"FRED_API_KEY in .env is not a FRED key: it should be 32 letters and numbers, this one has "
+                        f"{len(key)} characters. Copy it from fredaccount.stlouisfed.org/apikeys")
     try:
         meta = _get(http, "series", {"series_id": id}, key, sleep)["seriess"][0]
         obs = _get(http, "series/observations", {"series_id": id, "observation_start": start.isoformat()}, key, sleep)

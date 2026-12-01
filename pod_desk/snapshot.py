@@ -132,6 +132,39 @@ def regime_dict(store):
                 path=path, inputs=meta, inputs_asof=_iso(f.asof), unavailable=None, glossary=g)
 
 
+def fix_hint(source, error):
+    """One plain sentence on how to fix the most common failure for a source."""
+    e = error or ""
+    if not e:
+        return ""
+    if "FRED_API_KEY" in e:
+        return "Open the .env file in the desk folder and put your 32-character FRED key after FRED_API_KEY=, then press Refresh now."
+    if "EDGAR_USER_AGENT" in e:
+        return "Open .env and add a line EDGAR_USER_AGENT=Your Name you@email.com (no sign-up needed), then press Refresh now."
+    if "timed out" in e or "unreachable" in e or "Connection" in e:
+        return f"{source} didn't answer. Check the internet connection and press Refresh now."
+    return f"Press Refresh now; if it keeps failing, send this message to Claude."
+
+
+def sources(cfg, store, benchmarks):
+    def tally(name, items):
+        bad = [x for x in items if x is not None and x[1]]
+        missing = sum(1 for x in items if x is None)
+        err = bad[0][1] if bad else ("Not fetched yet" if missing else "")
+        return dict(name=name, ok=len(items) - len(bad) - missing, failed=len(bad) + missing, error=err, fix=fix_hint(name, err))
+
+    def st(src, sid):
+        s = store.get(src, sid)
+        return None if s is None else (sid, None if s.ok else (s.error or "no observations"))
+    fred = sorted({sid for d in cfg.drivers if d.source == "FRED" for sid in d.series})
+    oecd = sorted({sid for d in cfg.drivers if d.source == "OECD" for sid in d.series})
+    tickers = list(dict.fromkeys([s.proxy for s in cfg.sleeves] + cfg.aux_tickers))
+    return [tally("FRED", [st("FRED", i) for i in fred]),
+            tally("Yahoo Finance", [st(yahoo.SOURCE, t) for t in tickers]),
+            tally("SEC EDGAR", [(t, (b or {}).get("error")) for t, b in benchmarks.items()]),
+            tally("OECD", [st("OECD", i) for i in oecd])]
+
+
 def alerts(snap, prev):
     out = []
     old = (prev or {}).get("regime", {}).get("label")
@@ -171,6 +204,7 @@ def build(cfg, store, today, benchmarks, prev=None, now=None):
     dates = [r.current.asof for r in reads if r.current.asof] + [date.fromisoformat(m["price"]["asof"]) for m in snap["movers"] if m["price"]["asof"]]
     snap["asof"] = _iso(max(dates)) if dates else None
     snap["alerts"] = alerts(snap, prev)
+    snap["sources"] = sources(cfg, store, benchmarks)
     un = [dict(what=r.label, reason=r.current.unavailable) for r in reads if r.current.unavailable]
     un += [dict(what=s.label, reason=s.unavailable) for s in sleeves if s.unavailable]
     un += [dict(what=f"{s.label} bias", reason=s.percentile_note) for s in sleeves if s.percentile_note and not s.unavailable]

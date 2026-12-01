@@ -9,7 +9,7 @@ from pod_desk.store import Store
 from pod_desk import precompute, snapshot
 from tests.fake import FakeProvider, TODAY
 
-NUMERIC_OK_KEYS = {"n_states", "n", "months", "share", "rank", "count"}
+NUMERIC_OK_KEYS = {"n_states", "n", "months", "share", "rank", "count", "ok", "failed"}
 
 
 def walk(obj, ancestors=()):
@@ -193,3 +193,21 @@ def test_failed_refresh_waits_before_retrying():
     assert r.status()["last_error"].startswith("RuntimeError")
     assert r.tick(t0 + timedelta(minutes=1)) is None            # no retry storm
     assert r.tick(t0 + timedelta(minutes=16)) == "started"      # retries after 15 minutes
+
+
+def test_sources_health_block(tmp_path):
+    cfg = load_config(env={"FRED_API_KEY": "k", "EDGAR_USER_AGENT": "a b@c.com"})
+    cfg.db_path, cfg.snapshot_path = tmp_path / "c.sqlite", tmp_path / "s.json"
+    snap = precompute.refresh(cfg, FakeProvider(fail={"FRED"}), Store(cfg.db_path), TODAY)
+    src = {s["name"]: s for s in snap["sources"]}
+    assert set(src) == {"FRED", "Yahoo Finance", "SEC EDGAR", "OECD"}
+    assert src["FRED"]["failed"] > 0 and src["FRED"]["ok"] == 0 and src["FRED"]["error"] == "HTTP 500"
+    assert src["Yahoo Finance"]["failed"] == 0 and src["Yahoo Finance"]["ok"] > 0
+    assert src["SEC EDGAR"]["ok"] == 12
+
+
+def test_sources_fix_hint_for_bad_fred_key():
+    from pod_desk.snapshot import fix_hint
+    assert ".env" in fix_hint("FRED", "FRED_API_KEY in .env is not a FRED key: ...")
+    assert "EDGAR_USER_AGENT" in fix_hint("SEC EDGAR", "EDGAR_USER_AGENT not set")
+    assert fix_hint("Yahoo Finance", "") == ""

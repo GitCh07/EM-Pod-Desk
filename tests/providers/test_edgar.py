@@ -58,3 +58,14 @@ def test_finder_failure_is_error_not_cached(tmp_path):
     b = edgar.benchmark_for("EMB", "me me@x.com", st, finder=boom)
     assert "SEC 503" in b["error"]
     assert st.get_kv("benchmark:EMB") is None
+
+
+def test_generic_names_are_skipped():
+    text = ('The Fund seeks to track the performance of its target index, the Target Index. '
+            'The Fund seeks to track the investment results of the Underlying Index. '
+            'The Index is the FTSE Developed All Cap ex US Index. The Fund seeks to track the performance of the FTSE Developed All Cap ex US Index.')
+    assert edgar.extract_index_name(text)[0] == "FTSE Developed All Cap ex US Index"
+
+
+def test_only_generic_name_is_none():
+    assert edgar.extract_index_name("The Fund seeks to track the investment results of the Underlying Index.") is None
