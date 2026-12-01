@@ -10,7 +10,7 @@ export const fmt = (v, dp = 2, signed = false) => {
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 // Sparkline: points [[isoDate, value], ...]; zero line when the series crosses zero. Hover shows date and value.
-export function spark(points, { w = 140, h = 32, dp = 2, unit = "", label = "" } = {}) {
+export function spark(points, { w = 240, h = 44, dp = 2, unit = "", label = "" } = {}) {
   const pts = (points || []).filter((p) => p[1] !== null && Number.isFinite(p[1]));
   if (pts.length < 2) return `<span class="muted">Not enough history</span>`;
   const ys = pts.map((p) => p[1]);
@@ -21,23 +21,23 @@ export function spark(points, { w = 140, h = 32, dp = 2, unit = "", label = "" }
   const zero = lo < 0 && hi > 0 ? `<line class="zero" x1="0" x2="${w}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}"/>` : "";
   const first = pts[0], last = pts[pts.length - 1];
   const aria = `${label} from ${first[0]} to ${last[0]}: ${fmt(first[1], dp)}${unit} to ${fmt(last[1], dp)}${unit}`;
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(aria)}" data-points='${esc(JSON.stringify(pts))}' data-dp="${dp}" data-unit="${esc(unit)}">` +
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${esc(aria)}" data-points='${esc(JSON.stringify(pts))}' data-dp="${dp}" data-unit="${esc(unit)}">` +
     `${zero}<path d="${d}" pathLength="1" class="an-draw"/><rect class="hit" x="0" y="0" width="${w}" height="${h}"/></svg>`;
 }
 
-// Diverging bar around zero, scaled to max (absolute). Colour shows polarity; the signed number beside it carries the value.
-export function divbar(v, max, i = 0) {
-  if (v === null || v === undefined || !max) return "";
-  const pct = Math.min(1, Math.abs(v) / max) * 50;
-  const cls = v >= 0 ? "pos" : "neg";
-  const pos = v >= 0 ? `left:50%;width:${pct}%` : `left:${50 - pct}%;width:${pct}%`;
-  return `<span class="divbar" aria-hidden="true"><span class="${cls} an-gx" style="${pos};animation-delay:${Math.min(i, 30) * 18}ms"></span></span>`;
+// One row of a diverging bar list: label, a bar growing out of the zero line, and the signed value.
+// Colour shows polarity; the signed number beside it carries the value, so colour is never the only signal.
+export function barRow(label, v, max, i = 0, tip = "") {
+  const pct = Math.min(1, Math.abs(v) / (max || 1)) * 50, cls = v >= 0 ? "pos" : "neg";
+  const style = v >= 0 ? `left:50%;width:${pct}%` : `left:${50 - pct}%;width:${pct}%`;
+  return `<div class="barrow"><span>${esc(label)}</span><span class="track" data-tip="${esc(tip || `${label}: ${fmt(v, 3, true)}`)}">` +
+    `<i class="${cls} an-gx" style="${style};animation-delay:${Math.min(i, 30) * 40}ms"></i></span><span class="v">${fmt(v, 2, true)}</span></div>`;
 }
 
 // Percentile meter 0..100 with a tick at the value.
 export function meter(p) {
   if (p === null || p === undefined) return "";
-  return `<span class="meter" aria-hidden="true"><span style="left:${Math.max(0, Math.min(100, p))}%"></span></span>`;
+  return `<span class="meter" aria-hidden="true"><i style="left:${Math.max(0, Math.min(100, p))}%"></i></span>`;
 }
 
 // Regime lanes: one row per state, a mark in the row for every week the model put the market in that state.

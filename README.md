@@ -4,57 +4,38 @@ A personal desk for international equities (developed ex-US), EM equity and EM d
 
 Educational. For understanding and monitoring, not advice.
 
-This is **Phase 1**: the drivers, the regime, the Overview and Drivers tabs. Countries and debt, funds and the screener, risk, news, and the pod note follow in later phases (see `docs/superpowers/plans/`).
+This is **Phase 1**: drivers, regime, Overview, Drivers, Regime and Sources pages. Countries and debt, funds, risk, news and the pod note come in later phases.
 
-## Run it on your Mac
+## Start it on your Mac
 
-You need Python 3.11 or newer (`python3 --version`). Your `macro-env` works if it is 3.11+.
+1. Download `EM-Pod-Desk.zip`, double-click it so it unzips into **Downloads**.
+2. Open the **EM-Pod-Desk** folder, right-click **Start EM Pod Desk.command**, choose **Open**, then **Open** again (Mac asks once because the file came from the internet).
+3. The first time, it opens a file called `.env` in TextEdit. Fill in two lines, save, close it, and double-click **Start EM Pod Desk.command** again:
+   - `FRED_API_KEY=` your 32-character key from fredaccount.stlouisfed.org/apikeys
+   - `EDGAR_USER_AGENT=` your name and email, e.g. `Tyler Smith tyler@example.com`. No SEC account needed; the SEC just asks who is calling.
 
-```bash
-git clone -b phase-1 https://github.com/GitCh07/EM-Pod-Desk.git   # drop "-b phase-1" once it is merged into main
-cd EM-Pod-Desk
-python3 -m pip install -r requirements.txt
-cp .env.example .env        # then put your FRED key and your name + email in it
-python3 -m pod_desk
-```
+A Terminal window opens, installs what it needs the first time, and opens http://127.0.0.1:8770. The first build takes a few minutes; the page tells you when it's ready. It refreshes every night at 2:17 AM New York time, and **Refresh now** runs one any time.
 
-It opens http://127.0.0.1:8770 in your browser (the Macro Terminal stays on 8765). The first run fetches everything and fits the models, which takes a few minutes; the page says so and checks back on its own. After that it refreshes every night at 2:17 AM New York time, catches up when it starts if it missed one, and the **Refresh now** button runs one on demand. Ctrl+C in Terminal stops it.
+**To stop it:** close that Terminal window. **To remove it:** delete the folder.
 
-To take it down: Ctrl+C, then delete the folder. Nothing is installed outside it except the Python packages.
-
-### Check the data sources first (recommended)
-
-```bash
-python3 -m pod_desk.probe --record
-```
-
-This tries every FRED series, OECD indicator and Yahoo ticker the desk uses and prints one line each, `ok` or `BAD` with the reason. `--record` saves what came back to `tests/fixtures/live/` so tests can replay real data. Paste the output back to Claude if anything says `BAD`: the series IDs for the Asia and EMEA spread sub-indices and the OECD leading-indicator query were confirmed from FRED's and OECD's documentation, not by a live call.
-
-### Other commands
-
-```bash
-python3 -m pod_desk --refresh      # one refresh in the terminal, then exit
-python3 -m pod_desk --no-browser   # serve without opening a tab
-python3 -m pytest -q               # the test suite, offline, on synthetic data
-python3 scripts/palettes.py --write   # after editing a palette: checks every contrast pairing, rewrites static/theme.css
-```
+If Python isn't found, install it from python.org (3.11 or newer).
 
 ## What you're looking at
 
-**Overview**
-- *EM regime:* the state the HMM puts the last week in, its probability, when it started, how long such states usually last, and a lane chart of the last five years (one row per state).
-- *Flags in this snapshot:* drivers beyond ±2 z, stale series, a regime change, an unexpected beta sign, a suspicious price jump.
-- *Sleeve board:* each sleeve's tilt (Σ ridge beta × driver z), its percentile against its own history, the bias word, a 5-year tilt history and the two drivers doing most of the work. The proxy column names the index from the ETF's latest prospectus on EDGAR, with the filing linked.
-- *Proxy moves:* last close (matching Yahoo's quote) and 1D, 1W, 1M total returns.
-- *Unavailable:* every missing figure and the reason.
+- **Overview:** the EM regime, the tilt for each of the 12 sleeves (how today's driver moves line up with what that sleeve has tended to gain from), flags, and each sleeve's ETF moves. Each sleeve card names the index from the ETF's prospectus on SEC EDGAR, with the filing linked.
+- **Drivers:** each global driver's latest value, z, direction and five years of history; what drives one sleeve; the beta table; the sign check.
+- **Regime:** the hidden Markov model's current state, its five-year path, and what each state looks like.
+- **Sources:** whether FRED, Yahoo Finance, SEC EDGAR and OECD answered, how to fix any that didn't, and every figure that's unavailable and why.
 
-**Drivers**
-- *Global drivers:* each driver's latest value, as-of date, source link, z, direction, short and long pace, 5-year history, and notes (context-only, proxy, short history, stale, read from the Macro Terminal).
-- *What drives one sleeve:* contribution bars for the sleeve you pick.
-- *Beta table:* joint 36-month ridge betas, one-driver 36-month betas, or one-driver full-history betas, with R². Plus the *sign check* against the spec's expectations (local debt down when the dollar rises, and so on).
-- *Regime states:* each state's average annualised moves, volatility and share of weeks, and the BIC used to pick the state count.
+Every ⓘ explains the number next to it: what it is, how it's worked out, how to read it, where it comes from. The palette button switches between four skins (Terminal, Ledger, Treasury, Paper); the lightning button turns motion on or off (off by default).
 
-Every ⓘ opens the metric's glossary entry: what it is, how it's calculated, how to read it, its source and date. The entries live in `static/glossary.json`; a test fails if any metric on the page lacks one.
+## For checking the data or the code
+
+```bash
+python3 -m pod_desk.probe          # tries every series once and prints ok or BAD with the reason
+python3 -m pod_desk --refresh      # one refresh in Terminal, then exit
+python3 -m pytest -q               # the test suite, offline, on synthetic data
+```
 
 ## Choices worth knowing
 
@@ -67,7 +48,7 @@ The scoring decisions and the research-bias check are in `docs/decisions.md`. In
 
 ## Palettes
 
-Three finance palettes, each with a light and a dark mode, chosen in the top bar: **Terminal** (amber on graphite, the default), **Ledger** (bank-ledger green on pale paper) and **Treasury** (navy with a brass signal). They are defined once in `scripts/palettes.py`, which checks every text, mark, focus and chart pairing for contrast before it writes `static/theme.css`. A faint contour-line texture sits on the page behind the panels, never behind a table or chart.
+Four skins, picked from the palette button: **Terminal** (amber on graphite, the default), **Ledger** (banker's green), **Treasury** (navy and brass) and **Paper** (daylight). Panels are frosted glass over a still ASCII field; data always sits on the glass, never on the field.
 
 ## Layout
 
@@ -75,8 +56,7 @@ Three finance palettes, each with a light and a dark mode, chosen in the top bar
 pod_desk/            Python package: config, providers, scoring, regime, snapshot, server
   providers/free/    FRED, Yahoo (yfinance), SEC EDGAR (edgartools), OECD
   config.toml        sleeves, drivers, schedule, provider; swap data vendors with one line
-static/              the page: index.html, app.js, app.css, theme.css, glossary.json
-scripts/palettes.py  palette source and contrast checks
+static/              the page: index.html, app.js, app.css, glossary.json
 docs/                spec, plan, decisions, accessibility audit, verification log
 tests/               pytest suite; tests/fake.py is a test-only synthetic provider
 data/                cache.sqlite and snapshot.json (created on first run, git-ignored)

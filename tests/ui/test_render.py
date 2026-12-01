@@ -1,4 +1,4 @@
-"""Real-browser check: loads the page against a snapshot built from the fake provider, switches tabs, opens
+"""Real-browser check: loads the page against a snapshot built from the fake provider, switches pages, opens
 an info icon by keyboard, and fails on any console error. Skips when Playwright or Chrome is missing."""
 import json
 import shutil
@@ -19,7 +19,7 @@ class R:
 
 
 @pytest.fixture(scope="module")
-def page(built, tmp_path_factory):
+def page(built):
     from pod_desk import server
     cfg = built[0]
     srv = server.make_server(cfg, R(), 0)
@@ -31,7 +31,7 @@ def page(built, tmp_path_factory):
         pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/")
-        pg.wait_for_selector("#sleeve-board tbody tr")
+        pg.wait_for_selector(".sleeve")
         yield pg, errors
         b.close()
     srv.shutdown()
@@ -39,25 +39,32 @@ def page(built, tmp_path_factory):
 
 def test_overview_renders_without_errors(page):
     pg, errors = page
-    assert pg.locator("#sleeve-board tbody tr").count() == 12
-    assert pg.locator("#regime-label").inner_text().strip()
+    assert pg.locator(".sleeve").count() == 12
+    assert pg.locator("#regime-pill-text").inner_text().strip()
+    assert pg.locator("pre#ascii").inner_text().strip()
     assert not errors, errors
 
 
-def test_tab_switch_and_hash(page):
+def test_every_page_renders(page):
     pg, errors = page
-    pg.get_by_role("tab", name="Drivers").click()
-    pg.wait_for_selector("#driver-table tbody tr")
-    assert pg.url.endswith("#drivers")
-    assert pg.locator("#driver-table tbody tr").count() >= 19
-    assert pg.locator("#beta-table tbody tr").count() >= 1
-    pg.get_by_role("tab", name="Overview").click()
+    for p, sel in [("drivers", "#beta-table tbody tr"), ("regime", ".hero"), ("sources", ".srccard"), ("overview", ".sleeve")]:
+        pg.click(f'a.nav[data-p="{p}"]')
+        pg.wait_for_selector(sel)
+        assert pg.get_attribute(f'a.nav[data-p="{p}"]', "aria-current") == "page"
+    pg.click('a.nav[data-p="drivers"]')
+    pg.wait_for_selector(".drow")
+    assert pg.locator(".drow").count() >= 19
+    pg.select_option("#sleeve-pick", "japan")
+    assert "sleeve=japan" in pg.url
+    pg.select_option("#beta-metric", "full")
+    assert pg.locator("#contrib .barrow").count() >= 1
+    pg.click('a.nav[data-p="overview"]')
     assert not errors, errors
 
 
 def test_info_icon_keyboard(page):
     pg, _ = page
-    btn = pg.locator("button.info").first
+    btn = pg.locator("#view button.info").first
     btn.focus()
     tip_id = btn.get_attribute("aria-describedby")
     assert tip_id and pg.locator(f"#{tip_id}").is_visible()
@@ -65,36 +72,30 @@ def test_info_icon_keyboard(page):
     assert not pg.locator(f"#{tip_id}").is_visible()
 
 
-def test_palette_and_mode_switch(page):
+def test_skin_and_motion_switch(page):
     pg, errors = page
-    pg.select_option("#palette", "ledger")
-    assert pg.evaluate("document.documentElement.dataset.palette") == "ledger"
-    pg.click("#mode-toggle")
-    assert pg.evaluate("document.documentElement.dataset.mode") in ("dark", "light")
-    assert not errors, errors
-
-
-def test_tabs_arrow_keys_and_roving_tabindex(page):
-    pg, errors = page
-    pg.get_by_role("tab", name="Overview").focus()
-    pg.keyboard.press("ArrowRight")
-    assert pg.evaluate("document.activeElement.id") == "tab-btn-drivers"
-    assert pg.get_attribute("#tab-btn-drivers", "aria-selected") == "true"
-    assert pg.get_attribute("#tab-btn-overview", "tabindex") == "-1"
-    pg.keyboard.press("ArrowLeft")
-    assert pg.evaluate("document.activeElement.id") == "tab-btn-overview"
+    pg.click("#skinbtn")
+    pg.click('#skinlist .skin[data-skin="ledger"]')
+    assert pg.evaluate("document.documentElement.dataset.skin") == "ledger"
+    pg.click('#skinlist .skin[data-skin="terminal"]')
+    assert pg.evaluate("document.documentElement.dataset.skin || 'terminal'") == "terminal"
+    pg.keyboard.press("Escape")
+    pg.click("#motion")
+    assert pg.get_attribute("#motion", "aria-pressed") == "true"
+    pg.click("#motion")
+    assert pg.get_attribute("#motion", "aria-pressed") == "false"
     assert not errors, errors
 
 
 def test_every_control_reachable_by_tab_with_visible_focus(page):
     pg, _ = page
-    pg.evaluate("document.activeElement && document.activeElement.blur()")
+    pg.goto(pg.url.split("#")[0])
+    pg.wait_for_selector(".sleeve")
     seen = []
-    for _ in range(40):
+    for _ in range(30):
         pg.keyboard.press("Tab")
-        el = pg.evaluate("""() => { const a = document.activeElement; const cs = getComputedStyle(a);
-            return {id: a.id, cls: a.className && a.className.baseVal === undefined ? a.className : '', tag: a.tagName, outline: cs.outlineStyle}; }""")
-        seen.append(el)
-    ids = {e["id"] for e in seen}
-    assert {"palette", "mode-toggle", "motion-toggle", "refresh"} <= ids
-    assert all(e["outline"] != "none" for e in seen if e["tag"] in ("BUTTON", "SELECT", "A", "SUMMARY"))
+        seen.append(pg.evaluate("""() => { const a = document.activeElement; const cs = getComputedStyle(a);
+            return {id: a.id, tag: a.tagName, outline: cs.outlineStyle, p: a.dataset ? a.dataset.p || '' : ''}; }"""))
+    ids = {e["id"] for e in seen} | {e["p"] for e in seen}
+    assert {"skinbtn", "motion", "refresh", "overview", "drivers"} <= ids
+    assert all(e["outline"] != "none" for e in seen if e["tag"] in ("BUTTON", "SELECT", "A"))

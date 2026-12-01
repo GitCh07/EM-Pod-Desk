@@ -1,6 +1,5 @@
 import json
 import re
-from html.parser import HTMLParser
 from pathlib import Path
 
 STATIC = Path(__file__).parent.parent.parent / "static"
@@ -10,32 +9,19 @@ JS = "\n".join(p.read_text() for p in [STATIC / "app.js", *sorted((STATIC / "com
 GLOSSARY = json.loads((STATIC / "glossary.json").read_text())
 
 
-class Tabs(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.tabs, self._in = [], False
-
-    def handle_starttag(self, tag, attrs):
-        a = dict(attrs)
-        self._in = a.get("role") == "tab"
-
-    def handle_data(self, data):
-        if self._in and data.strip():
-            self.tabs.append(data.strip())
-            self._in = False
-
-
-def test_tabs_title_case():
-    p = Tabs()
-    p.feed(HTML)
-    assert p.tabs == ["Overview", "Drivers"]
-    assert all(w[0].isupper() for t in p.tabs for w in t.split())
+def test_nav_has_four_pages():
+    pages = re.findall(r'class="nav"[^>]*data-p="(\w+)"', HTML)
+    assert pages == ["overview", "drivers", "regime", "sources"]
 
 
 def test_every_info_icon_has_glossary_entry():
-    ids = set(re.findall(r'data-glossary="([\w.]+)"', HTML)) | set(re.findall(r"""info\(\s*["']([\w.]+)["']""", JS))
+    ids = set(re.findall(r'data-glossary="([\w.]+)"', HTML)) | set(re.findall(r"""info\(\s*["'`]([\w.]+)["'`]""", JS))
     assert ids, "no info icons found"
-    assert not sorted(ids - set(GLOSSARY))
+    assert not sorted(i for i in ids - set(GLOSSARY) if "${" not in i)
+
+
+def test_driver_glossary_ids_exist():
+    assert {k for k in GLOSSARY if k.startswith("driver.")} >= {"driver.z", "driver.vote", "driver.z_source"}
 
 
 def test_info_icon_is_button_with_aria():
@@ -44,10 +30,8 @@ def test_info_icon_is_button_with_aria():
     assert "Escape" in src and "focus" in src and "pointerdown" in src
 
 
-def test_no_texture_behind_data():
-    for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", CSS):
-        if "--color-texture" in body or "texture" in sel and "background" in body:
-            assert ".page-texture" in sel, sel.strip()   # the fixed page layer only, never a panel, table or chart
+def test_ascii_field_is_decorative():
+    assert re.search(r'<pre[^>]*id="ascii"[^>]*aria-hidden="true"', HTML) or re.search(r'<pre[^>]*aria-hidden="true"[^>]*id="ascii"', HTML)
 
 
 def test_footer_line_present():
@@ -58,20 +42,21 @@ def test_animation_default_off():
     assert re.search(r'<html[^>]*data-motion="off"', HTML)
 
 
-def test_hallmark_stamp_first_line():
-    first = next(l for l in CSS.splitlines() if l.strip())
-    assert first.startswith("/* Hallmark")
-
-
-def test_no_literal_colours_in_app_css():
-    body = CSS.split("*/", 2)[-1]
+def test_no_literal_colours_outside_skin_blocks():
+    body = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    body = re.sub(r":root(\[data-skin=\w+\])?\s*\{[^{}]*\}", "", body)
+    body = re.sub(r"mask[^;]*;", "", body)   # masks work by alpha, so #000 there is not a colour
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", body)
 
 
 def test_no_transition_all_or_layout_animation():
-    assert "transition: all" not in CSS and "transition:all" not in CSS
+    assert not re.search(r"transition:\s*all", CSS)
     for kf in re.findall(r"@keyframes[^{]+\{(.*?)\}\s*\}", CSS, re.S):
         assert not re.search(r"\b(width|height|top|left)\s*:", kf)
+
+
+def test_reduced_motion_honoured():
+    assert "prefers-reduced-motion" in CSS and "prefers-reduced-motion" in JS
 
 
 def test_no_advice_words_in_page():
