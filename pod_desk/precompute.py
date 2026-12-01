@@ -48,7 +48,7 @@ def fetch_all(cfg, provider, store):
     return benchmarks(provider, store, [s.proxy for s in cfg.sleeves])
 
 
-def benchmarks(provider, store, tickers, per_lookup=45):
+def benchmarks(provider, store, tickers, per_lookup=75):
     """Prospectus benchmark per ticker. Each lookup gets per_lookup seconds; once EDGAR proves unreachable
     (a timeout or a connection failure) the rest are skipped this refresh, so a slow SEC site never stalls the
     nightly job. Cached results (30 days, in edgar.benchmark_for) come back without touching the network."""

@@ -51,16 +51,23 @@ def _edgartools_finder(user_agent):
     edgar.set_identity(user_agent)
 
     def find(ticker):
+        """Candidate filings, newest first: up to four 497Ks, then up to two 485BPOS. A recent 497K is often a
+        short supplement that names no index, so the caller reads on until one does."""
         fund = edgar.funds.Fund(ticker)
-        for form in ("497K", "485BPOS"):
+        series, cls = getattr(fund, "series", None), getattr(fund, "share_class", None)
+        meta = dict(name=getattr(series, "name", None), class_name=getattr(cls, "name", None),
+                    series_id=getattr(series, "series_id", None))
+        found = False
+        for form, n in (("497K", 4), ("485BPOS", 2)):
             filings = fund.get_filings(series_only=True, form=form)
-            if filings is not None and len(filings) > 0:
-                f = filings.latest()
-                series, cls = getattr(fund, "series", None), getattr(fund, "share_class", None)
-                meta = dict(name=getattr(series, "name", None), class_name=getattr(cls, "name", None),
-                            series_id=getattr(series, "series_id", None))
-                return f.text(), f.homepage_url, date.fromisoformat(str(f.filing_date)[:10]), form, meta
-        raise LookupError(f"No 497K or 485BPOS filing found on EDGAR for {ticker}")
+            if filings is None or len(filings) == 0:
+                continue
+            top = filings.latest(n)
+            for f in ([top] if not hasattr(top, "data") else [top[i] for i in range(len(top))]):
+                found = True
+                yield f.text(), f.homepage_url, date.fromisoformat(str(f.filing_date)[:10]), form, meta
+        if not found:
+            raise LookupError(f"No 497K or 485BPOS filing found on EDGAR for {ticker}")
     return find
 
 
@@ -69,23 +76,38 @@ def benchmark_for(ticker, user_agent, store, finder=None):
                  class_name=None, series_id=None, docs_url=None, error=None)
     if not user_agent:
         return {**blank, "error": "EDGAR_USER_AGENT not set"}
-    key = f"benchmark:v2:{ticker}"
+    key = f"benchmark:v3:{ticker}"
     cached = store.get_kv(key) if store else None
     if cached and datetime.fromisoformat(cached["_saved_at"]) > datetime.now() - timedelta(days=CACHE_DAYS):
         return {k: v for k, v in cached.items() if k != "_saved_at"}
+    checked, first, hit, broke = 0, None, None, None
     try:
         got = (finder or _edgartools_finder(user_agent))(ticker)
-        text, url, filed, form = got[:4]
-        meta = got[4] if len(got) > 4 and isinstance(got[4], dict) else {}
+        for cand in ([got] if isinstance(got, tuple) else got):
+            text, url, filed, form = cand[:4]
+            meta = cand[4] if len(cand) > 4 and isinstance(cand[4], dict) else {}
+            checked += 1
+            first = first or (text, url, filed, form, meta)
+            hit = extract_index_name(text)
+            if hit:
+                break
     except Exception as e:
-        return {**blank, "error": f"EDGAR lookup failed: {type(e).__name__}: {e}"}
-    hit = extract_index_name(text)
-    out = {**blank, "filing_url": url, "filing_date": filed.isoformat(), "form": form, "docs_url": docs_url(text),
+        if first is None:
+            return {**blank, "error": f"EDGAR lookup failed: {type(e).__name__}: {e}"}
+        broke = f"{type(e).__name__}: {e}"
+    text, url, filed, form, meta = (text, url, filed, form, meta) if hit else first
+    out = {**blank, "filing_url": url, "filing_date": filed.isoformat(), "form": form,
+           "docs_url": docs_url(text) or docs_url(first[0]),
            "fund_name": meta.get("name"), "class_name": meta.get("class_name"), "series_id": meta.get("series_id")}
     if hit:
         out.update(index_name=hit[0], excerpt=hit[1][:400])
     else:   # active funds name no index to track; the page says so rather than guessing one
-        out["error"] = f"No tracked index named in the {form} filed {filed.isoformat()} (usual for an actively managed fund)"
+        word = "filing" if checked == 1 else f"{checked} latest filings"
+        out["error"] = (f"No tracked index named in the {form} filed {filed.isoformat()} (usual for an actively managed fund)"
+                        if checked == 1 else f"No tracked index named in its {word} (usual for an actively managed fund)")
+    if broke and not hit:   # EDGAR dropped out before every filing was read: say so, and try again next refresh
+        out["error"] = f"EDGAR lookup stopped after {checked} filing{'s' if checked > 1 else ''} ({broke})"
+        return out
     if store:
         store.put_kv(key, out)
     return out

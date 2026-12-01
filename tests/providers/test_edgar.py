@@ -69,3 +69,31 @@ def test_generic_names_are_skipped():
 
 def test_only_generic_name_is_none():
     assert edgar.extract_index_name("The Fund seeks to track the investment results of the Underlying Index.") is None
+
+
+def test_reads_past_a_supplement_to_the_full_summary_prospectus(tmp_path):
+    from datetime import date
+    supplement = "Supplement dated November 30, 2026 to the Summary Prospectus. The Fund's portfolio managers have changed."
+    full = "The iShares Core MSCI Europe ETF seeks to track the investment results of the MSCI Europe Investable Market Index (IMI)."
+    meta = dict(name="iShares Core MSCI Europe ETF", class_name=None, series_id="S0001")
+
+    def finder(t):
+        yield supplement, "https://sec/new", date(2026, 11, 30), "497K", meta
+        yield full, "https://sec/old", date(2026, 3, 1), "497K", meta
+
+    b = edgar.benchmark_for("IEUR", "me me@x.com", Store(tmp_path / "c.sqlite"), finder=finder)
+    assert b["index_name"] == "MSCI Europe Investable Market Index" and b["filing_url"] == "https://sec/old"
+    assert b["fund_name"] == "iShares Core MSCI Europe ETF"
+
+
+def test_dropout_midway_is_not_cached(tmp_path):
+    from datetime import date
+    st = Store(tmp_path / "c.sqlite")
+
+    def finder(t):
+        yield "Supplement only.", "https://sec/new", date(2026, 11, 30), "497K", {}
+        raise ConnectionError("SEC timed out")
+
+    b = edgar.benchmark_for("IEUR", "me me@x.com", st, finder=finder)
+    assert b["index_name"] is None and "stopped after 1 filing" in b["error"]
+    assert st.get_kv("benchmark:v3:IEUR") is None
