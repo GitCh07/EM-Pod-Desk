@@ -9,9 +9,9 @@ JS = "\n".join(p.read_text() for p in [STATIC / "app.js", *sorted((STATIC / "com
 GLOSSARY = json.loads((STATIC / "glossary.json").read_text())
 
 
-def test_nav_has_four_pages():
+def test_nav_pages():
     pages = re.findall(r'class="nav"[^>]*data-p="(\w+)"', HTML)
-    assert pages == ["overview", "drivers", "regime", "sources"]
+    assert pages == ["overview", "drivers", "regime", "watchlist", "sources", "guide"]
 
 
 def test_every_info_icon_has_glossary_entry():

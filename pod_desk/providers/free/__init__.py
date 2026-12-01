@@ -1,5 +1,9 @@
 """The free provider: FRED, OECD, Yahoo Finance (yfinance) and SEC EDGAR."""
+import threading
+
 from . import fred
+
+YF_LOCK = threading.Lock()   # yfinance is not thread-safe; the refresh and a watchlist add may both fetch
 
 
 class Provider:
@@ -18,7 +22,8 @@ class Provider:
 
     def prices(self, ticker, start, adjusted=True):
         from . import yahoo
-        return yahoo.prices(ticker, start, adjusted=adjusted)
+        with YF_LOCK:
+            return yahoo.prices(ticker, start, adjusted=adjusted)
 
     def benchmark(self, ticker, store=None):
         from . import edgar

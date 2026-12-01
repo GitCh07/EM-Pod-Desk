@@ -48,7 +48,7 @@ def test_benchmark_found_and_cached(tmp_path):
 def test_benchmark_not_found_message(tmp_path):
     b = edgar.benchmark_for("XYZ", "me me@x.com", Store(tmp_path / "c.sqlite"),
                             finder=lambda t: ((FIX / "prospectus_none.txt").read_text(), "https://u", date(2026, 1, 2), "497K"))
-    assert b["index_name"] is None and b["error"] == "Benchmark not found in 497K filed 2026-01-02"
+    assert b["index_name"] is None and b["error"].startswith("No tracked index named in the 497K filed 2026-01-02")
 
 
 def test_finder_failure_is_error_not_cached(tmp_path):

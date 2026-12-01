@@ -42,34 +42,27 @@ export function meter(p) {
 
 // Regime lanes: one row per state, a mark in the row for every week the model put the market in that state.
 // Identity is the row, not a colour, so four states need no categorical palette.
-export function lanes(path, states, { w = 640, laneH = 18, gap = 6, labelW = 170 } = {}) {
+export function lanes(path, states) {
   if (!path?.length || !states?.length) return "";
-  const n = path.length, plotW = w - labelW, x = (i) => labelW + (i / n) * plotW, bw = plotW / n;
-  const marks = [], labels = [];
-  states.forEach((s, r) => {
-    const y = r * (laneH + gap);
-    labels.push(`<text class="lane-label" x="0" y="${y + laneH - 5}">${esc(s.label)}</text>`);
-    marks.push(`<rect class="lane-bg" x="${labelW}" y="${y}" width="${plotW}" height="${laneH}"/>`);
+  const n = path.length, pct = (i) => ((i / n) * 100).toFixed(2);
+  const rows = states.map((s) => {
+    const runs = [];
     let start = null;
     path.forEach((p, i) => {
       const on = p[1] === s.id;
       if (on && start === null) start = i;
       if (start !== null && (!on || i === n - 1)) {
         const end = on ? i + 1 : i;
-        marks.push(`<rect class="run" x="${x(start).toFixed(1)}" y="${y + 3}" width="${Math.max(bw * (end - start), 1).toFixed(1)}" height="${laneH - 6}" data-tip="${esc(`${s.label}: ${path[start][0]} to ${path[end - 1][0]}`)}"/>`);
+        runs.push(`<i class="run an-gx" style="left:${pct(start)}%;width:${Math.max(((end - start) / n) * 100, 0.3).toFixed(2)}%" data-tip="${esc(`${s.label}: ${path[start][0]} to ${path[end - 1][0]}, ${end - start} wk`)}"></i>`);
         start = null;
       }
     });
+    return `<div class="lane"><span class="lname">${esc(s.label)}</span><span class="ltrack">${runs.join("")}</span></div>`;
   });
-  const H = states.length * (laneH + gap);
-  const ticks = [];
-  path.forEach((p, i) => {
-    if (i && p[0].slice(0, 4) !== path[i - 1][0].slice(0, 4))
-      ticks.push(`<line class="yr" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="0" y2="${H}"/><text x="${(x(i) + 3).toFixed(1)}" y="${H + 13}">${p[0].slice(0, 4)}</text>`);
-  });
-  const clip = `<clipPath id="lanes-clip"><rect class="an-clip" x="${labelW}" y="0" width="${plotW}" height="${H}" style="transform-origin:${labelW}px 0"/></clipPath>`;
+  const years = [];
+  path.forEach((p, i) => { if (i && p[0].slice(0, 4) !== path[i - 1][0].slice(0, 4)) years.push(`<span class="yr" style="left:${pct(i)}%">${p[0].slice(0, 4)}</span>`); });
   const label = `Weekly regime path from ${path[0][0]} to ${path[n - 1][0]}, one row per state`;
-  return `<svg viewBox="0 0 ${w} ${H + 18}" role="img" aria-label="${esc(label)}">${clip}${ticks.join("")}<g clip-path="url(#lanes-clip)">${marks.join("")}</g>${labels.join("")}</svg>`;
+  return `<div class="lanegrid" role="img" aria-label="${esc(label)}">${rows.join("")}<div class="lane axis"><span></span><span class="ltrack">${years.join("")}</span></div></div>`;
 }
 
 // Hover: sparkline crosshair value and lane-run tooltips share one floating tip.

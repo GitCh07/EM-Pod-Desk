@@ -13,6 +13,7 @@ from .precompute import Refresher, refresh
 from .providers import get_provider
 from .server import make_server
 from .store import Store
+from .watchlist import Watchlist
 
 
 def main(argv=sys.argv[1:]):
@@ -21,7 +22,12 @@ def main(argv=sys.argv[1:]):
     if cfg.secrets_missing:
         print("Missing in .env:", ", ".join(cfg.secrets_missing), "(figures that need them will show Unavailable)")
     store, provider = Store(cfg.db_path), get_provider(cfg.provider, cfg)
-    job = lambda: refresh(cfg, provider, store)
+    watch = Watchlist(cfg, provider, store)
+
+    def job():
+        snap = refresh(cfg, provider, store)
+        watch.refresh_all()   # after the snapshot, so a slow fund never delays the main page
+        return snap
     if "--refresh" in argv:
         snap = job()
         print(f"Built {snap['built_at']}; {len(snap['unavailable'])} figures unavailable (see the Overview tab).")
@@ -34,7 +40,7 @@ def main(argv=sys.argv[1:]):
             last = None
     refresher = Refresher(job, cfg.nightly_at, last_built=last)
     threading.Thread(target=refresher.loop, daemon=True).start()
-    srv = make_server(cfg, refresher, cfg.port)
+    srv = make_server(cfg, refresher, cfg.port, watch=watch)
     url = f"http://127.0.0.1:{cfg.port}"
     print(f"EM Pod Desk on {url}  (Ctrl+C to stop)")
     if "--no-browser" not in argv:

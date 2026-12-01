@@ -10,7 +10,7 @@ from .config import ROOT
 STATIC = ROOT / "static"
 
 
-def make_server(cfg, refresher, port, static_dir=STATIC):
+def make_server(cfg, refresher, port, static_dir=STATIC, watch=None):
     static_dir = Path(static_dir).resolve()
     allowed = set()   # filled once the port is known
 
@@ -42,6 +42,8 @@ def make_server(cfg, refresher, port, static_dir=STATIC):
             if path == "/api/snapshot":
                 p = Path(cfg.snapshot_path)
                 return self._send(200, p.read_bytes()) if p.exists() else self._json({"status": "building"})
+            if path == "/api/watchlist":
+                return self._json({"items": watch.items() if watch else []})
             if path == "/api/status":
                 return self._json({**refresher.status(), "secrets_missing": cfg.secrets_missing})
             if path == "/":
@@ -57,6 +59,16 @@ def make_server(cfg, refresher, port, static_dir=STATIC):
                 return self._json({"error": "forbidden"}, 403)
             if urlparse(self.path).path == "/api/refresh":
                 return self._json({"status": refresher.trigger()})
+            if urlparse(self.path).path == "/api/watchlist" and watch:
+                n = int(self.headers.get("Content-Length") or 0)
+                if not 0 < n <= 2048:
+                    return self._json({"error": "bad request"}, 400)
+                try:
+                    body = json.loads(self.rfile.read(n))
+                    act = {"add": watch.add, "remove": watch.remove}[body.get("action")]
+                    return self._json({"status": act(body.get("ticker"))})
+                except (ValueError, KeyError, AttributeError, TypeError) as e:
+                    return self._json({"error": str(e) if isinstance(e, ValueError) and not isinstance(e, json.JSONDecodeError) else "bad request"}, 400)
             self._json({"error": "not found"}, 404)
 
         def log_message(self, *args):

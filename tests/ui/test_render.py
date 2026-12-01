@@ -21,8 +21,10 @@ class R:
 @pytest.fixture(scope="module")
 def page(built):
     from pod_desk import server
-    cfg = built[0]
-    srv = server.make_server(cfg, R(), 0)
+    from pod_desk.watchlist import Watchlist
+    from tests.fake import FakeProvider
+    cfg, store = built[0], built[1]
+    srv = server.make_server(cfg, R(), 0, watch=Watchlist(cfg, FakeProvider(), store))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     with pw.sync_playwright() as p:
         b = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
@@ -47,7 +49,7 @@ def test_overview_renders_without_errors(page):
 
 def test_every_page_renders(page):
     pg, errors = page
-    for p, sel in [("drivers", "#beta-table tbody tr"), ("regime", ".hero"), ("sources", ".srccard"), ("overview", ".sleeve")]:
+    for p, sel in [("drivers", "#beta-table tbody tr"), ("regime", ".lane"), ("watchlist", "#wform"), ("sources", ".srccard"), ("guide", ".gl"), ("overview", ".sleeve")]:
         pg.click(f'a.nav[data-p="{p}"]')
         pg.wait_for_selector(sel)
         assert pg.get_attribute(f'a.nav[data-p="{p}"]', "aria-current") == "page"
@@ -99,3 +101,31 @@ def test_every_control_reachable_by_tab_with_visible_focus(page):
     ids = {e["id"] for e in seen} | {e["p"] for e in seen}
     assert {"skinbtn", "motion", "refresh", "overview", "drivers"} <= ids
     assert all(e["outline"] != "none" for e in seen if e["tag"] in ("BUTTON", "SELECT", "A"))
+
+
+def test_watchlist_add_and_remove(page):
+    pg, errors = page
+    pg.click('a.nav[data-p="watchlist"]')
+    pg.fill("#wtick", "eem")
+    pg.click("#wform button[type=submit]")
+    pg.wait_for_selector(".fund .fstats", timeout=30000)
+    assert "EEM" in pg.locator(".fund").first.inner_text()
+    assert pg.locator("#b-watch").inner_text() == "1"
+    pg.fill("#wtick", "<x>")
+    pg.click("#wform button[type=submit]")
+    pg.wait_for_function("document.querySelector('#wmsg').textContent.includes('Yahoo Finance shows it')")
+    errors[:] = [e for e in errors if "status of 400" not in e]   # the rejected ticker's 400 is the expected answer
+    pg.click('[data-remove="EEM"]')
+    pg.wait_for_selector(".empty")
+    assert not errors, errors
+
+
+def test_guide_search(page):
+    pg, errors = page
+    pg.click('a.nav[data-p="guide"]')
+    pg.fill("#glq", "drawdown")
+    visible = pg.locator(".gl:not([hidden])")
+    assert visible.count() >= 1 and "drawdown" in visible.first.inner_text().lower()
+    pg.fill("#glq", "zzzz")
+    assert pg.locator("#glnone").is_visible()
+    assert not errors, errors

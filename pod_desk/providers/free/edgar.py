@@ -42,13 +42,14 @@ def _edgartools_finder(user_agent):
             filings = fund.get_filings(series_only=True, form=form)
             if filings is not None and len(filings) > 0:
                 f = filings.latest()
-                return f.text(), f.homepage_url, date.fromisoformat(str(f.filing_date)[:10]), form
+                name = getattr(fund, "name", None)
+                return f.text(), f.homepage_url, date.fromisoformat(str(f.filing_date)[:10]), form, name
         raise LookupError(f"No 497K or 485BPOS filing found on EDGAR for {ticker}")
     return find
 
 
 def benchmark_for(ticker, user_agent, store, finder=None):
-    blank = dict(ticker=ticker, index_name=None, excerpt="", filing_url="", filing_date=None, form="", error=None)
+    blank = dict(ticker=ticker, index_name=None, excerpt="", filing_url="", filing_date=None, form="", fund_name=None, error=None)
     if not user_agent:
         return {**blank, "error": "EDGAR_USER_AGENT not set"}
     key = f"benchmark:{ticker}"
@@ -56,15 +57,17 @@ def benchmark_for(ticker, user_agent, store, finder=None):
     if cached and datetime.fromisoformat(cached["_saved_at"]) > datetime.now() - timedelta(days=CACHE_DAYS):
         return {k: v for k, v in cached.items() if k != "_saved_at"}
     try:
-        text, url, filed, form = (finder or _edgartools_finder(user_agent))(ticker)
+        got = (finder or _edgartools_finder(user_agent))(ticker)
+        text, url, filed, form = got[:4]
+        name = got[4] if len(got) > 4 else None
     except Exception as e:
         return {**blank, "error": f"EDGAR lookup failed: {type(e).__name__}: {e}"}
     hit = extract_index_name(text)
-    out = {**blank, "filing_url": url, "filing_date": filed.isoformat(), "form": form}
+    out = {**blank, "filing_url": url, "filing_date": filed.isoformat(), "form": form, "fund_name": str(name) if name else None}
     if hit:
         out.update(index_name=hit[0], excerpt=hit[1][:400])
-    else:
-        out["error"] = f"Benchmark not found in {form} filed {filed.isoformat()}"
+    else:   # active funds name no index to track; the page says so rather than guessing one
+        out["error"] = f"No tracked index named in the {form} filed {filed.isoformat()} (usual for an actively managed fund)"
     if store:
         store.put_kv(key, out)
     return out

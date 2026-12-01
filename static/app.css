@@ -105,6 +105,7 @@ svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .nav{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:11px;border:1px solid transparent;color:var(--chrome-ink);font-size:13.5px;font-weight:500;text-decoration:none;transition:background-color var(--dur-micro)}
 .nav:hover{background:var(--chrome-soft)}
 .nav[aria-current=page]{background:var(--nav-active);color:var(--nav-active-ink);box-shadow:0 4px 18px var(--nav-glow);font-weight:600}
+.badge.n{background:var(--chrome-soft-2);color:var(--chrome-ink)}
 .badge{margin-left:auto;min-width:19px;height:19px;padding:0 6px;border-radius:99px;display:inline-grid;place-items:center;font-size:11px;font-weight:700;background:var(--bad);color:var(--html-bg)}
 .sidefoot{margin-top:auto;padding:12px;border-radius:14px;background:var(--chrome-soft);border:1px solid var(--chrome-line);font-size:12px;line-height:1.45}
 .col{display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -168,17 +169,17 @@ h1{margin:0;font-size:clamp(26px,3vw,34px);font-weight:800;letter-spacing:-.02em
 .hring{position:relative;width:128px;height:128px}
 .hring svg{width:100%;height:100%}
 .hring .c{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
-.hring .c b{font-size:24px;font-weight:800}.hring .c small{display:block;font-size:11px;opacity:.85}
+.hring .c{padding:0 14%}.hring .c b{display:block;font-size:24px;font-weight:800;line-height:1.1}.hring .c small{display:inline-flex;align-items:center;justify-content:center;gap:3px;margin-top:2px;font-size:11px;opacity:.85}
 .hero .info-wrap button.info{color:var(--hero-ink)}
 
 /* sleeve cards */
-.sleeve .top3{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.sleeve .name{font-size:14.5px;font-weight:700}
-.sleeve .bm{margin-top:2px;font-size:12px;color:var(--muted)}
-.sleeve .bm a{color:var(--ink-2)}
+.sleeve .top3,.fund .top3{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.sleeve .name,.fund .name{font-size:14.5px;font-weight:700}
+.sleeve .bm,.fund .bm{margin-top:2px;font-size:12px;color:var(--muted)}
+.sleeve .bm a,.fund .bm a{color:var(--ink-2)}
 .ticker{font-family:var(--mono);font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px;background:var(--tag-bg);border:1px solid var(--hair);white-space:nowrap}
-.sleeve .big{display:flex;align-items:baseline;gap:10px;margin:14px 0 8px}
-.sleeve .big b{font-size:28px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.sleeve .big,.fund .big{display:flex;align-items:baseline;gap:10px;margin:14px 0 8px}
+.sleeve .big b,.fund .big b{font-size:28px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .sleeve .lbl{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:4px}
 .pctrow{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--ink-2)}
 .meter{position:relative;flex:1;height:8px;border-radius:9px;background:var(--track)}
@@ -229,14 +230,14 @@ h1{margin:0;font-size:clamp(26px,3vw,34px);font-weight:800;letter-spacing:-.02em
 select.sel{min-height:36px;padding:0 12px;border-radius:var(--r-pill);border:1px solid var(--btn-line);background:var(--btn-bg);font-size:13px}
 select.sel option{background:var(--html-bg);color:var(--ink)}
 
-/* regime lanes */
-.lanes{overflow-x:auto}
-.lanes svg{width:100%;min-width:560px;height:auto}
-.lanes .lane-bg{fill:var(--track)}
-.lanes .run{fill:var(--accent)}
-.lanes text{fill:var(--muted);font-size:11px;font-family:var(--font)}
-.lanes .lane-label{fill:var(--ink-2);font-size:12px}
-.lanes .yr{stroke:var(--hair);stroke-width:1}
+/* regime lanes: HTML rows, so the labels stay body-sized at any width */
+.lanegrid{display:grid;gap:8px}
+.lane{display:grid;grid-template-columns:minmax(120px,240px) minmax(0,1fr);gap:14px;align-items:center}
+.lname{font-size:13px;color:var(--ink-2);line-height:1.25}
+.ltrack{position:relative;height:22px;border-radius:6px;background:var(--track);overflow:hidden}
+.run{position:absolute;top:4px;bottom:4px;border-radius:4px;background:var(--accent);transform-origin:left}
+.lane.axis .ltrack{background:none;height:16px;overflow:visible;border-left:1px solid var(--hair)}
+.lane.axis .yr{position:absolute;top:0;font-size:11.5px;color:var(--muted);padding-left:4px;border-left:1px solid var(--hair);height:16px;line-height:16px}
 
 /* sources */
 .srccard .state{margin:10px 0 0;font-size:24px;font-weight:800}
@@ -289,6 +290,54 @@ button.info svg path{stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}.an-draw{stroke-dasharray:none}}
 
 /* ---------- responsive ---------- */
+/* watchlist */
+.addrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.addrow label{font-size:13px;font-weight:600}
+.field{min-height:40px;padding:0 14px;border-radius:var(--r-pill);border:1px solid var(--btn-line);background:var(--btn-bg);font-size:14px;color:var(--ink)}
+.field::placeholder{color:var(--muted)}
+.addrow .field{flex:1 1 260px;max-width:380px;text-transform:uppercase}
+.addrow .field:placeholder-shown{text-transform:none}
+.g-funds{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+.fund .orb.sm{width:32px;height:32px;flex:none}
+.fund .orb.sm .i{width:16px;height:16px}
+.fund .big .cap{display:inline-flex;align-items:center;gap:4px}
+.fund>.bm{margin:0 0 12px;display:block}
+.fstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;padding:12px;border-radius:12px;background:var(--tag-bg)}
+.fstats.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.fstats small{display:block;font-size:11.5px;color:var(--muted)}
+.fstats b{display:block;margin-top:2px;font-size:15px;font-weight:700}
+.fund .cap{margin-top:6px}
+.sub3{display:flex;align-items:center;gap:6px;margin:16px 0 8px;font-size:13px;font-weight:700}
+.crow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 3rem;align-items:center;gap:10px;padding:4px 0;font-size:12.5px}
+.crow small{color:var(--muted)}
+.crow b{text-align:right}
+.cbar{display:block;height:8px;border-radius:9px;background:var(--track);overflow:hidden}
+.cbar i{display:block;height:100%;border-radius:9px;background:var(--accent);transform-origin:left}
+.tbl.mini{font-size:12px}.tbl.mini td,.tbl.mini tbody th{padding:6px 8px;white-space:normal}
+.muted{color:var(--muted)}
+.shim{display:block;height:84px;border-radius:12px;background:var(--tag-bg)}
+.empty{text-align:center;padding:36px 20px}.empty h2{margin:0 0 6px;font-size:17px}.empty p{margin:0 auto;max-width:46ch;color:var(--ink-2);font-size:13.5px}
+
+/* guide */
+.g-guide{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
+.keys,.steps{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+.keys li,.steps li{display:grid;gap:3px;font-size:13.5px;line-height:1.5}
+.keys li span,.steps li span{color:var(--ink-2)}
+.steps{counter-reset:s}
+.steps li{position:relative;padding-left:36px;counter-increment:s}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--nav-active);color:var(--nav-active-ink)}
+.cardhead .field{flex:0 1 240px}
+.glcols{columns:2 320px;column-gap:28px}
+.glgroup{break-inside:avoid-column;margin-bottom:16px}
+.glgroup h3{margin:0 0 6px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.gl{break-inside:avoid;border-bottom:1px solid var(--hair-2)}
+.gl summary{cursor:pointer;padding:8px 2px;font-size:13.5px;font-weight:600;list-style-position:inside}
+.gl summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+.gl dl{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:4px 10px;margin:0 0 10px;font-size:12.5px;line-height:1.5}
+.gl dt{color:var(--muted)}.gl dd{margin:0;color:var(--ink-2)}
+@media (max-width:1100px){.g-guide{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.g-funds{grid-template-columns:minmax(0,1fr)}.fstats{grid-template-columns:repeat(2,minmax(0,1fr))}.lane{grid-template-columns:minmax(0,1fr)}.lane.axis>span:first-child{display:none}.field{min-height:44px}}
+
 @media (max-width:1100px){.g-main{grid-template-columns:minmax(0,1fr)}.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:860px){
   .shell{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}

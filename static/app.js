@@ -9,7 +9,7 @@ const root = document.documentElement;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const save = (k, v) => { try { localStorage.setItem(`pod-${k}`, v); } catch { /* storage blocked: the choice lasts this visit */ } };
 const motionOn = () => root.dataset.motion === "on" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-let SNAP = null, cur = "";
+let SNAP = null, cur = "", GLOSS = {}, WATCH = [], watchTimer;
 
 // ---------- small helpers ----------
 const unitOf = (u) => (/percent/i.test(u || "") || u === "%" ? "%" : "");
@@ -35,7 +35,7 @@ function hero(r, i) {
       <p>${esc(r.unavailable)}. It needs the EM dollar index from FRED plus EEM and EMHY prices; see Sources.</p>
       <div class="hacts mt"><a class="hbtn" href="#sources">Check sources</a></div></div></div>`;
   }
-  const p = Math.round(r.prob * 100), anim = motionOn();
+  const p = Math.round(r.prob * 100), anim = motionOn(), pTxt = r.prob >= 0.995 ? "&gt;99%" : `${p}%`;
   return `<div class="card glass hero${rise(i)}"><div><span class="hpill">EM regime ${info("regime.label")}</span><h2>${esc(r.label)}</h2>
       <p>The hidden Markov model puts the latest week (${esc(r.asof)}) in this state. Historical states, not a forecast.</p>
       <div class="hstats">
@@ -46,7 +46,7 @@ function hero(r, i) {
       <div class="hacts"><a class="hbtn" href="#regime">Regime detail</a><a class="hbtn ghost" href="#drivers">Drivers</a></div></div>
     <div class="hring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" fill="none" stroke="var(--hero-soft)" stroke-width="9"/>
       <circle cx="50" cy="50" r="42" fill="none" stroke="var(--hero-ink)" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${100 - p}" transform="rotate(-90 50 50)"${anim ? ' class="an-ring"' : ""}/></svg>
-      <div class="c"><div><b>${p}%</b><small>probability ${info("regime.prob")}</small></div></div></div></div>`;
+      <div class="c"><div><b>${pTxt}</b><small>probability ${info("regime.prob")}</small></div></div></div></div>`;
 }
 
 // ---------- pages ----------
@@ -104,7 +104,7 @@ const PAGES = {
         <div>${spark(d.spark, { label: d.label, dp: 2, unit: u, h: 30 })}</div>
         ${notes.length ? `<div class="notes">${notes.map((n) => `<span class="chip">${n}</span>`).join("")}</div>` : ""}</div>`;
     };
-    const groups = GROUPS.map(([name, ids], gi) => `<div class="card glass${rise(gi)}"><div class="cardhead"><div><h2>${esc(name)}</h2><p class="cap">Latest value, z ${info("driver.z")}, direction ${info("driver.vote")} and five years of history</p></div></div>${ids.filter((i) => byId[i]).map((i) => row(byId[i])).join("")}</div>`).join("");
+    const groups = GROUPS.map(([name, ids], gi) => `<div class="card glass${rise(gi)}"><div class="cardhead"><div><h2>${esc(name)}</h2><p class="cap">Each row: latest value, five years of history, z ${info("driver.z")} and direction ${info("driver.vote")}</p></div></div>${ids.filter((i) => byId[i]).map((i) => row(byId[i])).join("")}</div>`).join("");
     const opts = s.sleeves.map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join("");
     view.innerHTML = head("Drivers", "The global drivers behind every sleeve's tilt, how each sleeve has reacted to them, and whether the signs make sense.") +
       `<div class="grid">${groups}</div>
@@ -133,10 +133,10 @@ const PAGES = {
       <td class="num">${fmt(x.eq_vol * 100, 1)}%</td><td class="num">${fmt(x.share * 100, 0)}%</td></tr>`).join("") : "";
     const inputs = (r.inputs || []).map((i) => `${i.url ? `<a href="${esc(i.url)}">${esc(i.name)}</a>` : esc(i.name)} to ${esc(i.asof || "n/a")}`).join(", ");
     view.innerHTML = head("Regime", `Weekly states from EM equity, the EM dollar index and EM high yield. Inputs: ${inputs}.`) + hero(r, 0) +
-      (r.label ? `<div class="card glass mt${rise(1)}"><div class="cardhead"><div><h2>Five-year path</h2><p class="cap">One row per state; a mark for every week the model put the market there. Hover a mark for its dates.</p></div></div><div class="lanes">${lanes(r.path, r.states.filter((x) => x.label))}</div></div>
+      (r.label ? `<div class="card glass mt${rise(1)}"><div class="cardhead"><div><h2>Five-year path</h2><p class="cap">One row per state; a mark for every week the model put the market there. Hover a mark for its dates.</p></div></div><div>${lanes(r.path, r.states.filter((x) => x.label))}</div></div>
       <div class="card glass mt${rise(2)}"><div class="cardhead"><div><h2>What each state looks like ${info("regime.stats")}</h2><p class="cap">Average annualised moves while in the state. These numbers are where the names come from.</p></div></div>
         <div class="tblwrap"><table class="tbl"><thead><tr><th scope="col">State</th><th scope="col" class="num">EM equity</th><th scope="col" class="num">EM dollar</th><th scope="col" class="num">EM high yield</th><th scope="col" class="num">EM equity vol</th><th scope="col" class="num">Share of weeks</th></tr></thead><tbody>${states}</tbody></table></div>
-        <p class="cap mt">BIC ${info("regime.bic")}: ${Object.entries(r.bic).map(([k, v]) => `${k} states ${fmt(v, 1)}`).join(", ")}. Lower wins; the model kept ${r.n_states}.</p></div>` : "");
+        <p class="cap mt">BIC ${info("regime.bic")} by number of states: ${Object.entries(r.bic).map(([k, v]) => `${k} states ${fmt(v, 1)}`).join(", ")}. Lower fits better, so the model kept ${r.n_states}.</p></div>` : "");
   },
 
   sources(s) {
@@ -151,6 +151,77 @@ const PAGES = {
       <div class="card glass mt${rise(4)}"><div class="cardhead"><div><h2>Unavailable ${info("unavailable")}</h2><p class="cap">${s.unavailable.length} figures the desk could not get or compute. Nothing here is estimated or filled in.</p></div></div>
         ${s.unavailable.length ? `<ul class="ulist">${s.unavailable.map((u) => `<li><b>${esc(u.what)}</b>: ${esc(u.reason)}</li>`).join("")}</ul>` : "<p>Nothing is missing.</p>"}</div>`;
   },
+
+  watchlist() {
+    view.innerHTML = head("Watchlist", "Mutual funds and ETFs you follow, checked against Yahoo Finance prices and each fund's own SEC prospectus. They update with every refresh.") +
+      `<div class="card glass${rise(0)}"><form id="wform" class="addrow" novalidate>
+        <label for="wtick">Ticker</label>
+        <input id="wtick" class="field" name="ticker" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" placeholder="As shown on Yahoo Finance, e.g. EMB" aria-describedby="wmsg">
+        <button class="btn dark" type="submit">Add to watchlist</button></form>
+        <p id="wmsg" class="cap" role="status"></p></div>
+      <div class="grid g-funds mt" id="wcards"></div>`;
+    $("#wform").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = $("#wtick"), msg = $("#wmsg"), t = input.value.trim().toUpperCase();
+      if (!t) { msg.textContent = "Type a ticker first."; input.focus(); return; }
+      msg.textContent = `Adding ${t}…`;
+      try {
+        const r = await fetch("/api/watchlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "add", ticker: t }) });
+        const j = await r.json();
+        if (!r.ok) { msg.textContent = j.error || "Couldn't add that ticker."; return; }
+        msg.textContent = j.status === "added" ? `${t} added. Getting its prices and prospectus; this takes up to a minute.` : `${t} is already on the list.`;
+        input.value = "";
+        loadWatch();
+      } catch (err) { msg.textContent = `Couldn't reach the desk (${err.message}).`; }
+    });
+    drawWatch();
+  },
+
+  guide() {
+    const groups = [["Drivers", /^driver\./], ["Tilt and betas", /^(sleeve|beta)\./], ["Regime", /^regime\./], ["Prices and funds", /^(movers|watch)\./], ["Flags", /^(flag\.|unavailable)/]];
+    const entry = ([id, g]) => `<details class="gl" data-q="${esc(`${g.title} ${g.what} ${g.how} ${g.read}`.toLowerCase())}"><summary>${esc(g.title)}</summary>
+      <dl><dt>What</dt><dd>${esc(g.what)}</dd>${g.how ? `<dt>How</dt><dd>${esc(g.how)}</dd>` : ""}<dt>Reading it</dt><dd>${esc(g.read)}</dd><dt>Source</dt><dd>${esc(g.source)}</dd></dl></details>`;
+    const gl = groups.map(([name, re]) => {
+      const items = Object.entries(GLOSS).filter(([id]) => re.test(id)).sort((a, b) => a[1].title.localeCompare(b[1].title));
+      return items.length ? `<section class="glgroup"><h3>${esc(name)}</h3>${items.map(entry).join("")}</section>` : "";
+    }).join("");
+    const steps = [
+      ["Read each driver", "Nineteen global series: the dollar, Treasury yields, EM credit spreads, volatility, oil, copper, gold and leading indicators, from FRED, OECD and Yahoo Finance."],
+      ["Score how unusual its move is", "Pace over a short window minus pace over a long one (for daily data, 21 vs 252 trading days), divided by 1.4826 × the median absolute deviation of that gap over ten years. That is the z. Beyond ±0.5 counts as rising or falling."],
+      ["Learn how each sleeve reacts", "Each sleeve's monthly ETF return is regressed on all drivers' standardised monthly moves over the last 36 complete months (ridge regression, penalty picked by cross-validation from 0.1, 1 and 10). Each beta: the sleeve's return, in percentage points, for a one-standard-deviation driver move."],
+      ["Add it up into a tilt", "Tilt = Σ beta × today's z. Positive means today's driver moves line up with what the sleeve has gained from before."],
+      ["Put the tilt in context", "The percentile ranks today's tilt against the sleeve's own history, using only drivers with at least 60 months of z history. 80+ Very bullish, 60–80 Bullish, 40–60 Neutral, 20–40 Bearish, under 20 Very bearish."],
+      ["Find the regime", "A hidden Markov model reads weekly EM equity (EEM) returns, EM dollar changes and EM high-yield (EMHY) returns, tries 3 and 4 states, keeps the count with the lower BIC, and takes the best of 10 starts. States are named from their average moves: equity up with the dollar down is risk-on, the reverse risk-off."],
+      ["Check funds you follow", "Each watchlist fund gets trailing returns, volatility and drawdown from Yahoo adjusted prices, the index it tracks from its SEC prospectus, the sleeves it moves most like, and its record in each regime state."],
+    ];
+    view.innerHTML = head("Guide", "What the desk computes, how, and what each term means. Short on purpose; every ⓘ on the other pages opens the same entries.") +
+      `<div class="grid g-guide">
+        <div class="card glass${rise(0)}"><div class="cardhead"><h2>Read it in 30 seconds</h2></div>
+          <ul class="keys">
+            <li><b>Tilt</b><span>Do today's driver moves line up with what this sleeve has gained from before? Positive yes, negative no. Not a return forecast.</span></li>
+            <li><b>Percentile and bias</b><span>How today's tilt ranks against the sleeve's own past, and the word for that band.</span></li>
+            <li><b>Regime</b><span>Which of a few historical market states the latest week looks most like, with the model's probability.</span></li>
+            <li><b>z</b><span>How unusual a driver's recent move is. Around ±2 is rare; 0 is ordinary.</span></li>
+            <li><b>Unavailable</b><span>The desk couldn't get or compute that figure. It says why and never fills in a guess.</span></li>
+          </ul></div>
+        <div class="card glass${rise(1)}"><div class="cardhead"><h2>Method</h2></div>
+          <ol class="steps">${steps.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join("")}</ol></div>
+      </div>
+      <div class="card glass mt${rise(2)}"><div class="cardhead"><div><h2>Glossary</h2><p class="cap">${Object.keys(GLOSS).length} terms. Open one to see what it is, how it's worked out, how to read it and where it comes from.</p></div>
+        <input class="field" id="glq" type="search" placeholder="Search terms" aria-label="Search the glossary"></div>
+        <div class="glcols" id="glbody">${gl}</div><p class="cap" id="glnone" hidden>No term matches that.</p></div>
+      <div class="card glass mt${rise(3)}"><div class="cardhead"><h2>Limits</h2></div>
+        <ul class="keys"><li><b>Free data</b><span>FRED, Yahoo Finance, SEC EDGAR and OECD. Some ICE credit spread series on FRED only go back about three years, so those betas use EMHY minus IEI returns as a stand-in for older history, and say so.</span></li>
+        <li><b>History, not prophecy</b><span>Betas, regimes and fund records describe what happened. Relationships shift, especially across regimes.</span></li>
+        <li><b>Educational</b><span>For understanding and monitoring, not advice.</span></li></ul></div>`;
+    $("#glq").addEventListener("input", (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      let shown = 0;
+      document.querySelectorAll(".gl").forEach((d) => { const ok = !q || d.dataset.q.includes(q); d.hidden = !ok; if (ok) { shown++; if (q) d.open = true; } });
+      document.querySelectorAll(".glgroup").forEach((g) => (g.hidden = ![...g.querySelectorAll(".gl")].some((d) => !d.hidden)));
+      $("#glnone").hidden = shown > 0;
+    });
+  },
 };
 
 function contrib(s, id) {
@@ -160,7 +231,7 @@ function contrib(s, id) {
   const max = Math.max(...rows.map((r) => Math.abs(r[1])), 1e-9);
   $("#contrib").innerHTML = rows.map(([d, v], i) => barRow(labels[d] || d, v, max, i)).join("");
   const b = x.betas;
-  $("#contrib-cap").innerHTML = `${esc(x.label)} tilt ${fmt(x.score.value, 2, true)} is the sum of these bars. Betas fit ${esc(b.start)} to ${esc(b.end)}, R² ${fmt(b.r2, 2)} ${info("beta.r2")}.` +
+  $("#contrib-cap").innerHTML = `${esc(x.label)} tilt ${fmt(x.score.value, 2, true)} is the sum of these bars. Betas fit ${esc(b.start)} to ${esc(b.end)}, R² ${info("beta.r2")} is ${fmt(b.r2, 2)}.` +
     (x.dropped.length ? ` Not scored: ${x.dropped.map((d) => esc(labels[d] || d)).join(", ")}.` : "");
 }
 
@@ -178,10 +249,62 @@ function betas(s, metric) {
   }).join("")}</tr>`).join("") : `<tr><td>${un("no sleeve could be fitted yet")}</td></tr>`;
 }
 
+
+// ---------- watchlist data ----------
+async function loadWatch() {
+  clearTimeout(watchTimer);
+  try { WATCH = (await (await fetch("/api/watchlist", { cache: "no-store" })).json()).items || []; } catch { return; }
+  const b = $("#b-watch"); b.hidden = !WATCH.length; b.textContent = WATCH.length;
+  if (cur === "watchlist") drawWatch();
+  if (WATCH.some((w) => w.status === "pending")) watchTimer = setTimeout(loadWatch, 4000);
+}
+
+function fundCard(w, i) {
+  const x = `<button class="orb sm" type="button" data-remove="${esc(w.ticker)}" aria-label="Remove ${esc(w.ticker)} from the watchlist"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>`;
+  const top = `<div class="top3"><div><div class="name">${esc(w.name || w.ticker)}</div><div class="bm"><a href="${esc(w.url || `https://finance.yahoo.com/quote/${w.ticker}`)}">${esc(w.ticker)} on Yahoo Finance</a></div></div>${x}</div>`;
+  if (w.status === "pending") return `<div class="card glass fund${rise(i)}">${top}<span class="shim mt" aria-hidden="true"></span><p class="cap mt">Getting prices from Yahoo Finance and the prospectus from SEC EDGAR. This takes up to a minute.</p></div>`;
+  if (w.unavailable) return `<div class="card glass fund${rise(i)}">${top}<p class="cap mt">${un(w.unavailable)}</p></div>`;
+  const R = w.returns, bm = w.benchmark || {};
+  const stat = (lbl, f) => `<div><small>${lbl}</small><b class="tnum">${fig(f, 1, { signed: true, suffix: "%" })}</b></div>`;
+  const bmLine = bm.index_name ? `Tracks ${esc(bm.index_name)}, per its <a href="${esc(bm.filing_url)}">${esc(bm.form)} of ${esc(bm.filing_date)}</a> ${info("watch.benchmark")}`
+    : `${esc(firstSentence(bm.error || "Prospectus not checked yet").replace(/\.$/, ""))}${bm.filing_url ? `, <a href="${esc(bm.filing_url)}">open the filing</a>` : ""} ${info("watch.benchmark")}`;
+  const close = Array.isArray(w.closest) ? w.closest.map((c) => `<div class="crow"><span>${esc(c.sleeve)} <small>${esc(c.proxy)}</small></span><span class="cbar"><i style="transform:scaleX(${Math.max(0, Math.min(1, c.corr)).toFixed(3)})"></i></span><b class="tnum">${fmt(c.corr, 2)}</b></div>`).join("") : un(w.closest?.unavailable || "not computed");
+  const rg = w.regimes || {};
+  const reg = rg.rows ? `<table class="tbl mini"><thead><tr><th scope="col">State</th><th scope="col" class="num">Weeks</th><th scope="col" class="num">Return / yr</th><th scope="col" class="num">Vol</th></tr></thead><tbody>${
+    rg.rows.map((r) => `<tr><th scope="row">${esc(r.state)}</th><td class="num">${r.weeks}</td>${r.ret === null ? `<td class="num muted" colspan="2">Under ${rg.min_weeks} weeks</td>` : `<td class="num">${fmt(r.ret, 1, true)}%</td><td class="num">${fmt(r.vol, 1)}%</td>`}</tr>`).join("")}</tbody></table><p class="cap">Weeks ${esc(rg.start)} to ${esc(rg.end)}.</p>` : un(rg.unavailable || "not computed");
+  return `<div class="card glass fund${rise(i)}">${top}
+    <div class="big"><b class="tnum">${fig(w.price, 2, { prefix: "$" })}</b><span class="cap">${w.price?.asof ? `close ${esc(w.price.asof)}` : ""} ${info("watch.price")}</span></div>
+    <p class="bm">${bmLine}</p>
+    <h3 class="sub3">Returns ${info("watch.returns")}</h3>
+    <div class="fstats">${stat("1M", R.m1)}${stat("3M", R.m3)}${stat("YTD", R.ytd)}${stat("1Y", R.y1)}${stat("3Y / yr", R.y3)}${stat("5Y / yr", R.y5)}</div>
+    <p class="cap">3Y and 5Y are per year ${info("watch.annualised")}</p>
+    <h3 class="sub3">Risk</h3>
+    <div class="fstats two"><div><small>Volatility, 3Y ${info("watch.vol")}</small><b class="tnum">${fig(w.vol, 1, { suffix: "%" })}</b></div><div><small>Worst drawdown, 5Y ${info("watch.max_dd")}</small><b class="tnum">${fig(w.max_dd, 1, { suffix: "%" })}</b></div></div>
+    <h3 class="sub3">Moves most like ${info("watch.closest")}</h3>${close}
+    <h3 class="sub3">Record by regime ${info("watch.regimes")}</h3>${reg}
+    <p class="cap mt">Prices from ${esc(w.first_date)}. Checked ${esc(timeOf(w.saved_at))}.</p></div>`;
+}
+
+function drawWatch() {
+  const box = $("#wcards");
+  if (!box) return;
+  box.innerHTML = WATCH.length ? WATCH.map(fundCard).join("") :
+    `<div class="card glass empty"><h2>No funds yet</h2><p>Add a mutual fund or ETF ticker above. The desk fetches its prices and prospectus, then keeps it updated with each refresh.</p></div>`;
+  box.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", async () => {
+    const t = b.dataset.remove;
+    try {
+      await fetch("/api/watchlist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "remove", ticker: t }) });
+      $("#wmsg").textContent = `${t} removed.`;
+      $("#wtick").focus();
+      loadWatch();
+    } catch (err) { $("#wmsg").textContent = `Couldn't reach the desk (${err.message}).`; }
+  }));
+}
+
 // ---------- router ----------
 function chrome(s) {
   const r = s.regime;
-  $("#regime-pill-text").textContent = r.label ? `${r.label}, ${Math.round(r.prob * 100)}%` : "Unavailable";
+  $("#regime-pill-text").textContent = r.label ? `${r.label}, ${r.prob >= 0.995 ? ">99" : Math.round(r.prob * 100)}%` : "Unavailable";
   $("#asof").textContent = `Data to ${s.asof || "n/a"}`;
   const bad = s.sources.filter((x) => x.failed).length, b = $("#b-sources");
   b.hidden = !bad; b.textContent = bad;
@@ -192,8 +315,8 @@ function chrome(s) {
 }
 
 function go(p, animate = true) {
-  if (!SNAP) return;
   if (!PAGES[p]) p = "overview";
+  if (!SNAP && !["watchlist", "guide"].includes(p)) return;
   cur = p;
   PAGES[p](SNAP);
   document.querySelectorAll(".nav").forEach((a) => (a.dataset.p === p ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
@@ -240,6 +363,7 @@ async function pollStatus() {
     btn.removeAttribute("aria-busy");
     $("#refresh-status").textContent = st.last_error ? `Last refresh failed: ${st.last_error}` : "";
     await load();
+    loadWatch();
   } catch (e) {
     $("#refresh-status").textContent = `Couldn't check the refresh (${e.message}).`;
   }
@@ -314,7 +438,8 @@ addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawAscii, 
   drawAscii();
   initInfoIcons();
   initHover($("#hover-tip"));
-  try { setGlossary(await (await fetch("/static/glossary.json")).json()); } catch { /* icons stay empty; figures still render */ }
+  try { GLOSS = await (await fetch("/static/glossary.json")).json(); setGlossary(GLOSS); } catch { /* icons stay empty; figures still render */ }
+  loadWatch();
   fillSlots();
   await load();
   try {

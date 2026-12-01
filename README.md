@@ -4,7 +4,7 @@ A personal desk for international equities (developed ex-US), EM equity and EM d
 
 Educational. For understanding and monitoring, not advice.
 
-This is **Phase 1**: drivers, regime, Overview, Drivers, Regime and Sources pages. Countries and debt, funds, risk, news and the pod note come in later phases.
+This is **Phase 1**: Overview, Drivers, Regime, Watchlist, Sources and Guide pages. Countries and debt, funds, risk, news and the pod note come in later phases.
 
 ## Start it on your Mac
 
@@ -21,7 +21,13 @@ The desk is a small Python program that runs on your Mac and shows its page in y
    ```
    The first run sets up its own Python packages in a `.venv` folder, then opens the page. The first data build takes a few minutes; the page says when it's ready.
 
-**To stop it:** click in that terminal and press Ctrl+C. **To remove it:** delete the folder.
+**To stop it:** click in that terminal and press Ctrl+C.
+
+**To update it** (keeps your `.env`, your watchlist and the saved data): stop it, then in the same terminal run
+```bash
+curl -sL https://github.com/GitCh07/em-pod-desk/archive/refs/heads/phase-1.tar.gz | tar xz --strip-components=1
+```
+and start it again. **To remove it:** delete the folder.
 
 **Double-clicking the Start file instead:** macOS blocks it the first time. Click **Done**, open System Settings > Privacy & Security, scroll down to the line about "Start EM Pod Desk.command" and click **Open Anyway**.
 
@@ -32,6 +38,8 @@ It refreshes every night at 2:17 AM New York time while it's running, and **Refr
 - **Overview:** the EM regime, the tilt for each of the 12 sleeves (how today's driver moves line up with what that sleeve has tended to gain from), flags, and each sleeve's ETF moves. Each sleeve card names the index from the ETF's prospectus on SEC EDGAR, with the filing linked.
 - **Drivers:** each global driver's latest value, z, direction and five years of history; what drives one sleeve; the beta table; the sign check.
 - **Regime:** the hidden Markov model's current state, its five-year path, and what each state looks like.
+- **Watchlist:** add any mutual fund or ETF by ticker. Each gets its last price or NAV, trailing returns, volatility, worst drawdown, the index from its SEC prospectus, the sleeves it moves most like and its record in each regime. The list is kept in the desk's database and updates with every refresh.
+- **Guide:** a short method write-up and the full glossary, searchable.
 - **Sources:** whether FRED, Yahoo Finance, SEC EDGAR and OECD answered, how to fix any that didn't, and every figure that's unavailable and why.
 
 Every ⓘ explains the number next to it: what it is, how it's worked out, how to read it, where it comes from. The palette button switches between four skins (Terminal, Ledger, Treasury, Paper); the lightning button turns motion on or off (off by default).

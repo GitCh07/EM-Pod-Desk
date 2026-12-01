@@ -126,7 +126,9 @@ def regime_dict(store):
         return dict(label=None, unavailable=f.unavailable, inputs=meta, glossary=g)
     states = [dict(id=int(i), label=f.labels.get(i), **{k: (None if v != v else float(v)) for k, v in row.items()})
               for i, row in f.stats.iterrows()]
-    path = [[t.date().isoformat(), int(s)] for t, s in zip(f.index[-REGIME_PATH_WEEKS:], f.sequence[-REGIME_PATH_WEEKS:])]
+    full = [[t.date().isoformat(), int(s)] for t, s in zip(f.index, f.sequence)]
+    store.put_kv("regime:path", dict(path=full, labels={str(st["id"]): st["label"] for st in states}))   # watchlist regime record
+    path = full[-REGIME_PATH_WEEKS:]
     return dict(label=f.label, state=f.current, prob=f.prob, since=_iso(f.since), expected_weeks=f.expected_weeks,
                 asof=_iso(f.asof), n_states=f.n_states, bic={str(k): v for k, v in f.bic.items()}, states=states,
                 path=path, inputs=meta, inputs_asof=_iso(f.asof), unavailable=None, glossary=g)
