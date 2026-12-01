@@ -28,3 +28,7 @@ class Provider:
     def benchmark(self, ticker, store=None):
         from . import edgar
         return edgar.benchmark_for(ticker, self.cfg.secrets["EDGAR_USER_AGENT"], store)
+
+    def holdings(self, ticker, store=None):
+        from . import sec_funds
+        return sec_funds.holdings_for(ticker, self.cfg.secrets["EDGAR_USER_AGENT"], store)

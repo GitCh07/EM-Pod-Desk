@@ -76,11 +76,12 @@ def benchmark_for(ticker, user_agent, store, finder=None):
                  class_name=None, series_id=None, docs_url=None, error=None)
     if not user_agent:
         return {**blank, "error": "EDGAR_USER_AGENT not set"}
-    key = f"benchmark:v3:{ticker}"
+    key = f"benchmark:v4:{ticker}"
     cached = store.get_kv(key) if store else None
     if cached and datetime.fromisoformat(cached["_saved_at"]) > datetime.now() - timedelta(days=CACHE_DAYS):
         return {k: v for k, v in cached.items() if k != "_saved_at"}
-    checked, first, hit, broke = 0, None, None, None
+    from .sec_funds import parse_fees
+    checked, first, hit, broke, fees, found, first_fee_error = 0, None, None, None, None, None, None
     try:
         got = (finder or _edgartools_finder(user_agent))(ticker)
         for cand in ([got] if isinstance(got, tuple) else got):
@@ -88,17 +89,28 @@ def benchmark_for(ticker, user_agent, store, finder=None):
             meta = cand[4] if len(cand) > 4 and isinstance(cand[4], dict) else {}
             checked += 1
             first = first or (text, url, filed, form, meta)
-            hit = extract_index_name(text)
-            if hit:
+            if not hit:
+                hit = extract_index_name(text)
+                if hit:
+                    found = (text, url, filed, form, meta)
+            if fees is None and form == "497K":   # the summary prospectus holds one fund's fee table
+                f = parse_fees(text, meta.get("class_name"))
+                if "error" not in f:
+                    fees = dict(f, filing_url=url, filing_date=filed.isoformat(), form=form,
+                                source="SEC EDGAR summary prospectus fee table", url=url, asof=filed.isoformat())
+                elif first_fee_error is None:
+                    first_fee_error = f["error"]
+            if hit and fees:
                 break
     except Exception as e:
         if first is None:
             return {**blank, "error": f"EDGAR lookup failed: {type(e).__name__}: {e}"}
         broke = f"{type(e).__name__}: {e}"
-    text, url, filed, form, meta = (text, url, filed, form, meta) if hit else first
+    text, url, filed, form, meta = found if hit else first
     out = {**blank, "filing_url": url, "filing_date": filed.isoformat(), "form": form,
            "docs_url": docs_url(text) or docs_url(first[0]),
            "fund_name": meta.get("name"), "class_name": meta.get("class_name"), "series_id": meta.get("series_id")}
+    out["fees"] = fees or dict(error=first_fee_error or "No fee table found in its recent summary prospectuses")
     if hit:
         out.update(index_name=hit[0], excerpt=hit[1][:400])
     else:   # active funds name no index to track; the page says so rather than guessing one

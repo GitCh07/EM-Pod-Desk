@@ -155,10 +155,10 @@
  },
  "driver.z_source": {
   "title": "Where this z comes from",
-  "what": "Whether the z was read from the Macro Terminal's cache or computed here.",
-  "how": "The Macro Terminal is read only when its cache is under 36 hours old; a gap above 0.05 between the two is flagged.",
-  "read": "Both use the same formula, so a gap points to stale data in one of them.",
-  "source": "Macro Terminal cache.json, or the desk"
+  "what": "Whether the z was computed from the series itself, from a longer stand-in, or read from the Macro Terminal cache.",
+  "how": "A series with under five years of history and a stand-in (the EM corporate spread uses EMHY minus IEI) is scored on the stand-in so its scale spans up to ten years; the Macro Terminal is read only when its cache is under 36 hours old.",
+  "read": "The z on the series' own short history stays visible as a note.",
+  "source": "The desk, or the Macro Terminal cache.json"
  },
  "flag.short_history": {
   "title": "Short history",
@@ -509,5 +509,75 @@
   "how": "The document page is the web address the summary prospectus must print on its cover, where issuers post the prospectus, reports and usually the factsheet.",
   "read": "Factsheets are issuer PDFs with no common address, so the desk links the page the fund itself names rather than guessing one.",
   "source": "SEC EDGAR"
+ },
+ "driver.history": {
+  "title": "Driver history",
+  "what": "The driver's month-end level since its data begins, and its z at each month-end.",
+  "how": "",
+  "read": "The shaded band is ±2: a z outside it is rare for this driver.",
+  "source": "Same source as the driver"
+ },
+ "changes.what": {
+  "title": "What changed",
+  "what": "Each sleeve's tilt and each driver's z now, against the snapshot from about a week earlier (or the previous refresh if none is that old).",
+  "how": "",
+  "read": "The biggest moves show which drivers reshaped this week's picture.",
+  "source": "The desk's saved snapshots"
+ },
+ "watch.excess": {
+  "title": "Above or below its ETF",
+  "what": "The fund's total return minus the comparison ETF's over the same dates, per year for 3 and 5 years.",
+  "how": "",
+  "read": "Both returns are after their own costs, so positive means the fund beat the ETF net of fees.",
+  "source": "Yahoo Finance adjusted closes"
+ },
+ "watch.te": {
+  "title": "Tracking error",
+  "what": "How far the fund's weekly path strays from the ETF's.",
+  "how": "Standard deviation of weekly return differences over three years × √52.",
+  "read": "Low means it behaves much like the ETF; higher means the manager holds something quite different.",
+  "source": "Yahoo Finance adjusted closes"
+ },
+ "watch.beta": {
+  "title": "Beta to the ETF",
+  "what": "How much the fund tends to move for a 1% move in the comparison ETF, from weekly returns over three years.",
+  "how": "",
+  "read": "Above 1 swings more than the ETF; below 1 swings less.",
+  "source": "Yahoo Finance adjusted closes"
+ },
+ "watch.capture": {
+  "title": "Up and down capture",
+  "what": "The fund's average return in months the ETF rose (or fell), as a percent of the ETF's average in those months, over three years.",
+  "how": "",
+  "read": "Up above 100 and down below 100 is the combination people look for; down above 100 means it fell harder than the ETF in bad months.",
+  "source": "Yahoo Finance adjusted closes"
+ },
+ "watch.fees": {
+  "title": "Expense ratio",
+  "what": "Total annual operating expenses from the summary prospectus fee table, matched to this share class.",
+  "how": "Net is after fee waivers or reimbursements; gross is before.",
+  "read": "Taken out of returns every year, so compare it with the ETF's.",
+  "source": "SEC EDGAR summary prospectus (497K)"
+ },
+ "watch.close_to_etf": {
+  "title": "Moves almost like its ETF",
+  "what": "Shown for a fund that names no index to track, yet stays within 3% tracking error of its ETF with a correlation of 0.97 or more.",
+  "how": "",
+  "read": "An ETF-like path at an active fund's cost; the fee gap beside it shows what that costs a year.",
+  "source": "The desk, from Yahoo Finance prices and SEC filings"
+ },
+ "watch.holdings": {
+  "title": "Holdings",
+  "what": "The fund's latest public quarterly portfolio report to the SEC (Form N-PORT).",
+  "how": "Weights are the filing's own percent of net assets; countries are where each issuer is based, as the fund reports it.",
+  "read": "Public reports appear about 60 days after the quarter ends, so they lag.",
+  "source": "SEC EDGAR Form N-PORT"
+ },
+ "watch.top10": {
+  "title": "Top-10 concentration",
+  "what": "The share of net assets in the ten largest holdings.",
+  "how": "",
+  "read": "Higher means a few names drive the fund's results.",
+  "source": "SEC EDGAR Form N-PORT"
  }
 }

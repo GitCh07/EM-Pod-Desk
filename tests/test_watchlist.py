@@ -92,3 +92,29 @@ def test_price_hidden_when_close_and_adjusted_disagree():
     assert _price(mk("X:close", 16.83), mk("X", 16.83), "u")["value"] == 16.83
     bad = _price(mk("X:close", 16.83), mk("X", 18.40), "u")
     assert bad["value"] is None and "disagree" in bad["unavailable"]
+
+
+def test_versus_fees_and_holdings(built):
+    cfg, store, _ = built
+    from pod_desk.providers.free import yahoo
+    fake = FakeProvider()
+    # an "active fund": EEM's prices nudged, so it is close to but not the same as EEM
+    class Active(FakeProvider):
+        def prices(self, ticker, start, adjusted=True):
+            s = fake.prices("EEM", start, adjusted)
+            s.id = "ACTVX" if adjusted else "ACTVX:close"
+            s.points = [(d, v * (1 + 0.00002 * i)) for i, (d, v) in enumerate(s.points)]
+            return s
+
+        def benchmark(self, ticker, store=None):
+            b = fake.benchmark(ticker)
+            b["index_name"] = None
+            return b
+    store.put_kv("benchmark:v4:EEM", dict(fees=dict(gross=0.70, net=None)))
+    card = analyse(cfg, Active(), store, "ACTVX", TODAY)
+    v = card["versus"]
+    assert v["etf"] == "EEM" and v["excess"]["y3"] > 0 and v["te"] > 0
+    assert v["up_capture"] and v["down_capture"] and abs(v["beta"] - 1) < 0.2
+    assert v["fee"] == 0.85 and v["fee_gap"] == pytest.approx(0.15)
+    assert card["holdings"]["countries"][0]["name"] == "China"
+    assert analyse(cfg, FakeProvider(), store, "EEM", TODAY)["versus"]["is_proxy"]

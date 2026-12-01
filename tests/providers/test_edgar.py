@@ -96,4 +96,4 @@ def test_dropout_midway_is_not_cached(tmp_path):
 
     b = edgar.benchmark_for("IEUR", "me me@x.com", st, finder=finder)
     assert b["index_name"] is None and "stopped after 1 filing" in b["error"]
-    assert st.get_kv("benchmark:v3:IEUR") is None
+    assert st.get_kv("benchmark:v4:IEUR") is None

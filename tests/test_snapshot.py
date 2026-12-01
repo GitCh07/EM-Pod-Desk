@@ -211,3 +211,36 @@ def test_sources_fix_hint_for_bad_fred_key():
     assert ".env" in fix_hint("FRED", "FRED_API_KEY in .env is not a FRED key: ...")
     assert "EDGAR_USER_AGENT" in fix_hint("SEC EDGAR", "EDGAR_USER_AGENT not set")
     assert fix_hint("Yahoo Finance", "") == ""
+
+
+def test_short_spread_series_scored_on_long_stand_in(built):
+    snap = built[2]
+    oas = next(d for d in snap["drivers"] if d["id"] == "em_oas")
+    assert oas["short_history"] and "stand-in" in oas["z_source"] and oas["z"] is not None
+    assert any(f.startswith("z on its own") for f in oas["flags"])
+    vxeem = next(d for d in snap["drivers"] if d["id"] == "vxeem")
+    assert vxeem["z_source"] == "Computed here"
+
+
+def test_changes_against_week_old_snapshot(built, tmp_path):
+    import json
+    from datetime import datetime, timedelta
+    from pod_desk.snapshot import changes
+    from pod_desk.store import Store
+    snap = built[2]
+    st = Store(tmp_path / "c.sqlite")
+    old = json.loads(json.dumps(snap))
+    old["sleeves"][0]["score"]["value"] = snap["sleeves"][0]["score"]["value"] - 1.5
+    old["drivers"][0]["z"] = (snap["drivers"][0]["z"] or 0) - 2.0
+    old["built_at"] = "2026-11-20T02:17:00"
+    with st._db() as db:
+        db.execute("INSERT INTO snapshot (built_at, json) VALUES (?,?)", ((datetime.now() - timedelta(days=8)).isoformat(), json.dumps(old)))
+    c = changes(snap, st, None)
+    assert c["when"] == "about a week earlier" and c["sleeves"][0]["id"] == snap["sleeves"][0]["id"]
+    assert c["sleeves"][0]["delta"] == pytest.approx(1.5) and c["drivers"][0]["dz"] == pytest.approx(2.0)
+    assert changes(snap, Store(tmp_path / "e.sqlite"), None)["unavailable"]
+
+
+def test_driver_history_and_z_history_in_snapshot(built):
+    d = next(d for d in built[2]["drivers"] if d["id"] == "usd_em")
+    assert len(d["history"]) > 120 and len(d["z_hist"]) > 60 and d["history"][-1][0] <= built[2]["today"]

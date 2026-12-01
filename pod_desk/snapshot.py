@@ -23,7 +23,8 @@ def driver_dict(r):
     return dict(id=r.id, label=r.label, role=r.role, sign_note=r.sign_note, current=r.current.to_dict(), z=r.z,
                 vote=r.vote, short=r.short, long=r.long, z_source=r.z_source, short_history=r.short_history,
                 stale=r.stale, spark=r.spark, change_source=r.change_source, flags=r.flags, kind=r.kind, freq=r.freq,
-                inputs_asof=_iso(r.current.asof),
+                inputs_asof=_iso(r.current.asof), history=r.history,
+                z_hist=[] if r.z_history is None else [(t.date().isoformat(), round(float(z), 3)) for t, z in r.z_history.items()],
                 glossary=dict(z="driver.z", vote="driver.vote", short="driver.pace", long="driver.pace",
                               short_history="flag.short_history", stale="flag.stale", z_source="driver.z_source"))
 
@@ -188,6 +189,33 @@ def alerts(snap, prev):
     return out
 
 
+def changes(snap, store, prev, now=None):
+    """What moved since the snapshot about a week earlier (or the previous one if none is that old)."""
+    now = now or datetime.now()
+    base, when = (store.snapshot_before(now - timedelta(days=6, hours=12)) if store else None), "about a week earlier"
+    if base is None and prev:
+        base, when = prev, "the previous refresh"
+    if base is None:
+        return dict(unavailable="No earlier snapshot yet; this fills in after the next refresh")
+    old_s = {x["id"]: x for x in base.get("sleeves", [])}
+    rows = []
+    for x in snap["sleeves"]:
+        o = old_s.get(x["id"])
+        a, b = x["score"]["value"], (o or {}).get("score", {}).get("value")
+        if a is not None and b is not None:
+            rows.append(dict(id=x["id"], label=x["label"], now=a, then=b, delta=a - b, bias=x.get("bias"), bias_then=o.get("bias")))
+    old_d = {d["id"]: d for d in base.get("drivers", [])}
+    drows = []
+    for d in snap["drivers"]:
+        o = old_d.get(d["id"])
+        if o and d["z"] is not None and o.get("z") is not None:
+            drows.append(dict(id=d["id"], label=d["label"], z=d["z"], z_then=o["z"], dz=d["z"] - o["z"],
+                              value=d["current"]["value"], value_then=o["current"]["value"], unit=d["current"]["unit"]))
+    return dict(since=base.get("built_at"), since_asof=base.get("asof"), when=when, inputs_asof=snap.get("asof"),
+                sleeves=sorted(rows, key=lambda r: -abs(r["delta"])), drivers=sorted(drows, key=lambda r: -abs(r["dz"]))[:6],
+                regime=dict(now=snap["regime"].get("label"), then=(base.get("regime") or {}).get("label")))
+
+
 def build(cfg, store, today, benchmarks, prev=None, now=None):
     reads = [build_driver(d, store, today, mt_path=cfg.macro_terminal_cache, now=now) for d in cfg.drivers]
     labels = {r.id: r.label for r in reads}
@@ -207,6 +235,7 @@ def build(cfg, store, today, benchmarks, prev=None, now=None):
     snap["asof"] = _iso(max(dates)) if dates else None
     snap["alerts"] = alerts(snap, prev)
     snap["sources"] = sources(cfg, store, benchmarks)
+    snap["changes"] = changes(snap, store, prev)
     un = [dict(what=r.label, reason=r.current.unavailable) for r in reads if r.current.unavailable]
     un += [dict(what=s.label, reason=s.unavailable) for s in sleeves if s.unavailable]
     un += [dict(what=f"{s.label} bias", reason=s.percentile_note) for s in sleeves if s.percentile_note and not s.unavailable]

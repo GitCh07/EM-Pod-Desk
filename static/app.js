@@ -86,6 +86,7 @@ const PAGES = {
           <div class="legend"><span><i style="background:var(--pos)"></i>Drivers line up with past gains</span><span><i style="background:var(--neg)"></i>with past losses</span></div></div>
         <div class="card glass${rise(2)}"><div class="cardhead"><div><h2>Flags</h2><p class="cap">What stands out in this snapshot</p></div></div><ul class="flags">${flagsHtml}</ul></div>
       </div>
+      ${changesCard(s.changes)}
       <div class="grid g-cards mt">${s.sleeves.map(card).join("")}</div>
       <div class="card glass mt${rise(14)}"><div class="cardhead"><div><h2>Proxy moves</h2><p class="cap">ETF total returns from Yahoo Finance adjusted closes; last close as quoted on Yahoo</p></div></div>
         <div class="tblwrap"><table class="tbl"><thead><tr><th scope="col">Sleeve</th><th scope="col">ETF</th><th scope="col" class="num">Last close ${info("movers.price")}</th><th scope="col" class="num">1D ${info("movers.d1")}</th><th scope="col" class="num">1W ${info("movers.w1")}</th><th scope="col" class="num">1M ${info("movers.m1")}</th></tr></thead><tbody>${movers}</tbody></table></div></div>`;
@@ -98,14 +99,16 @@ const PAGES = {
       const src = c.url ? `<a href="${esc(c.url)}">${esc(c.source)}</a>` : esc(c.source);
       const notes = [d.role === "display" ? "Context only" : "", c.proxy_for ? `Proxy for ${c.proxy_for}` : "",
         d.short_history ? `Short history ${info("flag.short_history")}` : "", d.stale ? `Stale ${info("flag.stale")}` : "",
-        d.z_source && d.z_source !== "Computed here" ? `z from Macro Terminal ${info("driver.z_source")}` : "",
+        d.z_source && d.z_source !== "Computed here" ? `<span title="${esc(d.z_source)}">${/stand-in/.test(d.z_source) ? "z on a longer stand-in" : "z from Macro Terminal"}</span> ${info("driver.z_source")}` : "",
         ...(d.flags || []).filter((f) => !/^dropped/.test(f)).map((f) => esc(f))].filter(Boolean);
       if (c.value === null) return `<div class="drow"><div><div class="nm">${esc(d.label)} ${info(`driver.${d.id}`)}</div><div class="meta">${src}</div></div><div class="why clamp" title="${esc(c.unavailable)}">Unavailable: ${esc(firstSentence(c.unavailable))}</div></div>`;
       const zc = d.z === null ? "" : `<span class="chip ${d.z > 0.5 ? "up" : d.z < -0.5 ? "dn" : ""}">${fmt(d.z, 2, true)}</span>`;
       return `<div class="drow"><div><div class="nm">${esc(d.label)} ${info(`driver.${d.id}`, c.asof)}</div><div class="meta">${esc(c.asof)}, ${src}</div></div>
         <div class="val">${fmt(c.value, 2)}${u}</div><div class="z">${zc}</div><div class="dir">${d.vote === null || d.vote === undefined ? "" : DIR[d.vote]}</div>
         <div>${spark(d.spark, { label: d.label, dp: 2, unit: u, h: 30 })}</div>
-        ${notes.length ? `<div class="notes">${notes.map((n) => `<span class="chip">${n}</span>`).join("")}</div>` : ""}</div>`;
+        <button class="btn sm hbtn2" type="button" data-hist="${esc(d.id)}" aria-expanded="false" aria-controls="dh-${esc(d.id)}">History</button>
+        ${notes.length ? `<div class="notes">${notes.map((n) => `<span class="chip">${n}</span>`).join("")}</div>` : ""}
+        <div class="dhist" id="dh-${esc(d.id)}" hidden></div></div>`;
     };
     const groups = GROUPS.map(([name, ids], gi) => `<div class="card glass${rise(gi)}"><div class="cardhead"><div><h2>${esc(name)}</h2><p class="cap">Each row: latest value, five years of history, z ${info("driver.z")} and direction ${info("driver.vote")}</p></div></div>${ids.filter((i) => byId[i]).map((i) => row(byId[i])).join("")}</div>`).join("");
     const opts = s.sleeves.map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join("");
@@ -127,6 +130,13 @@ const PAGES = {
     metric.addEventListener("change", () => { betas(s, metric.value); sync(); });
     contrib(s, pick.value);
     betas(s, metric.value);
+    view.querySelectorAll("[data-hist]").forEach((b) => b.addEventListener("click", () => {
+      const d = byId[b.dataset.hist], box = $(`#dh-${CSS.escape(d.id)}`), open = b.getAttribute("aria-expanded") !== "true";
+      b.setAttribute("aria-expanded", String(open));
+      b.textContent = open ? "Hide history" : "History";
+      if (open && !box.innerHTML) box.innerHTML = driverHistory(d);
+      box.hidden = !open;
+    }));
   },
 
   regime(s) {
@@ -228,6 +238,30 @@ const PAGES = {
   },
 };
 
+
+function driverHistory(d) {
+  const u = unitOf(d.current.unit), first = d.history?.[0]?.[0], last = d.history?.[d.history.length - 1]?.[0];
+  const zf = d.z_hist?.[0]?.[0];
+  return `<div class="hpanel"><div class="hlabel">Level at each month-end ${info("driver.history")}<span class="hdate">${esc(first || "")} to ${esc(last || "")}</span></div>
+      ${spark(d.history, { w: 720, h: 110, dp: 2, unit: u, label: `${d.label} history`, cls: "big" })}
+      <div class="hlabel">z at each month-end, ±2 shaded ${info("driver.z")}<span class="hdate">${esc(zf || "")} to ${esc(d.z_hist?.[d.z_hist.length - 1]?.[0] || "")}</span></div>
+      ${d.z_hist?.length ? spark(d.z_hist, { w: 720, h: 80, dp: 2, label: `${d.label} z history`, band: [-2, 2], cls: "big" }) : un("not enough history for a z history")}
+      <p class="cap">${esc(d.z_source === "Computed here" ? "z computed here from this series." : d.z_source)}</p></div>`;
+}
+
+function changesCard(c) {
+  if (!c) return "";
+  if (c.unavailable) return `<div class="card glass mt"><div class="cardhead"><div><h2>What changed ${info("changes.what")}</h2><p class="cap">${esc(c.unavailable)}</p></div></div></div>`;
+  const chg = (v, dp = 2) => `<span class="chip ${v > 0.005 ? "up" : v < -0.005 ? "dn" : ""}">${fmt(v, dp, true)}</span>`;
+  const reg = c.regime.then && c.regime.now !== c.regime.then ? `<p class="cap">Regime moved from ${esc(c.regime.then)} to ${esc(c.regime.now)}.</p>` : "";
+  return `<div class="card glass mt${rise(3)}"><div class="cardhead"><div><h2>What changed ${info("changes.what")}</h2>
+      <p class="cap">Since ${esc(c.when)}: the snapshot built ${esc(timeOf(c.since))}, with data to ${esc(c.since_asof || "n/a")}.</p>${reg}</div></div>
+    <div class="grid g-two">
+      <div><h3 class="sub3">Tilt by sleeve, then to now</h3>${c.sleeves.slice(0, 6).map((r) => `<div class="chrow"><span>${esc(r.label)}</span><span class="tnum muted">${fmt(r.then, 2, true)} to ${fmt(r.now, 2, true)}</span>${chg(r.delta)}</div>`).join("") || un("no sleeve scored in both")}</div>
+      <div><h3 class="sub3">Driver z, then to now</h3>${c.drivers.map((r) => `<div class="chrow"><span>${esc(r.label)}</span><span class="tnum muted">${fmt(r.z_then, 2, true)} to ${fmt(r.z, 2, true)}</span>${chg(r.dz)}</div>`).join("") || un("no driver scored in both")}</div>
+    </div></div>`;
+}
+
 function contrib(s, id) {
   const x = s.sleeves.find((y) => y.id === id) || s.sleeves[0], labels = s.driver_labels;
   if (!x || x.unavailable) { $("#contrib").innerHTML = un(x ? x.unavailable : "no sleeves"); $("#contrib-cap").textContent = ""; return; }
@@ -303,6 +337,8 @@ function fundBody(w, i, top, shut) {
     <h3 class="sub3">Risk</h3>
     <div class="fstats two"><div><small>Volatility, 3Y ${info("watch.vol")}</small><b class="tnum">${fig(w.vol, 1, { suffix: "%" })}</b></div><div><small>Worst drawdown, 5Y ${info("watch.max_dd")}</small><b class="tnum">${fig(w.max_dd, 1, { suffix: "%" })}</b></div></div>
     <h3 class="sub3">Moves most like ${info("watch.closest")}</h3>${close}
+    ${versusBlock(w)}
+    ${holdingsBlock(w.holdings)}
     <h3 class="sub3">Record by regime ${info("watch.regimes")}</h3>${reg}
     <h3 class="sub3">Documents ${info("watch.docs")}</h3>
     <p class="docs">${docs.length ? docs.join("") : un("No documents link found in the prospectus")}</p>
@@ -342,6 +378,51 @@ function drawWatch() {
       loadWatch();
     } catch (err) { $("#wmsg").textContent = `Couldn't reach the desk (${err.message}).`; }
   }));
+}
+
+function feeLine(f) {
+  if (!f || f.error) return un(f?.error || "Prospectus not read");
+  const main = f.net !== null && f.net !== undefined ? `${fmt(f.net, 2)}% a year after waivers (${fmt(f.gross, 2)}% before)` : `${fmt(f.gross, 2)}% a year`;
+  return `${main}, from the <a href="${esc(f.url || f.filing_url)}">${esc(f.form)} of ${esc(f.asof || f.filing_date)}</a>`;
+}
+
+function versusBlock(w) {
+  const v = w.versus || {};
+  const fees = `<p class="cap feeln">Expense ratio: ${feeLine(w.fees)} ${info("watch.fees")}</p>`;
+  if (v.unavailable) return `<h3 class="sub3">Versus its ETF ${info("watch.excess")}</h3><p class="cap">${esc(v.unavailable)}.</p>${fees}`;
+  const pts = (x) => (x === null || x === undefined ? '<span class="muted">n/a</span>' : `${fmt(x, 1, true)} pts`);
+  const pc = (x, dp = 0) => (x === null || x === undefined ? '<span class="muted">n/a</span>' : `${fmt(x, dp)}`);
+  const gap = v.fee_gap === null || v.fee_gap === undefined ? "" : `<p class="cap">Costs ${fmt(Math.abs(v.fee_gap), 2)} pts a year ${v.fee_gap >= 0 ? "more" : "less"} than ${esc(v.etf)} (${fmt(v.etf_fee, 2)}%).</p>`;
+  return `<h3 class="sub3">Versus ${esc(v.etf)}, its closest sleeve ETF ${info("watch.excess")}</h3>
+    ${v.close_to_etf ? `<p><span class="chip">Moves almost like ${esc(v.etf)}</span> ${info("watch.close_to_etf")}</p>` : ""}
+    <div class="fstats">
+      <div><small>1Y vs ETF</small><b class="tnum">${pts(v.excess.y1)}</b></div>
+      <div><small>3Y / yr</small><b class="tnum">${pts(v.excess.y3)}</b></div>
+      <div><small>5Y / yr</small><b class="tnum">${pts(v.excess.y5)}</b></div>
+      <div><small>Tracking error ${info("watch.te")}</small><b class="tnum">${v.te === undefined ? '<span class="muted">n/a</span>' : `${fmt(v.te, 1)}%`}</b></div>
+      <div><small>Beta ${info("watch.beta")}</small><b class="tnum">${pc(v.beta, 2)}</b></div>
+      <div><small>Up / down capture ${info("watch.capture")}</small><b class="tnum">${pc(v.up_capture)} / ${pc(v.down_capture)}</b></div>
+    </div>
+    <p class="cap">Three years of weekly and monthly returns to ${esc(v.asof)}, ${esc(v.source)}.</p>${fees}${gap}`;
+}
+
+function holdingsBlock(h) {
+  if (!h || h.error) return `<h3 class="sub3">Holdings ${info("watch.holdings")}</h3><p class="cap">${un(h?.error || "not read yet")}</p>`;
+  const max = Math.max(...h.countries.map((c) => c.pct), 1);
+  const bn = (x) => (x >= 1e9 ? `$${fmt(x / 1e9, 1)}B` : `$${fmt(x / 1e6, 0)}M`);
+  const f = h.focus || {};
+  return `<h3 class="sub3">Holdings ${info("watch.holdings")}</h3>
+    <p class="cap">Portfolio as of ${esc(h.report_date)}, from the <a href="${esc(h.filing_url)}">N-PORT filed ${esc(h.filing_date)}</a>.</p>
+    <div class="fstats">
+      <div><small>Net assets</small><b class="tnum">${h.net_assets ? bn(h.net_assets) : "n/a"}</b></div>
+      <div><small>Holdings</small><b class="tnum">${h.n_holdings}</b></div>
+      <div><small>Top 10 ${info("watch.top10")}</small><b class="tnum">${fmt(h.top10_pct, 1)}%</b></div>
+      <div><small>China + Hong Kong</small><b class="tnum">${fmt((f.CN || 0) + (f.HK || 0), 1)}%</b></div>
+      <div><small>Taiwan</small><b class="tnum">${fmt(f.TW || 0, 1)}%</b></div>
+      <div><small>In US dollars</small><b class="tnum">${fmt(h.usd_pct, 1)}%</b></div>
+    </div>
+    <div class="cbars">${h.countries.slice(0, 6).map((c) => `<div class="crow"><span>${esc(c.name)}</span><span class="cbar"><i style="transform:scaleX(${Math.max(0, Math.min(1, c.pct / max)).toFixed(3)})"></i></span><b class="tnum">${fmt(c.pct, 1)}%</b></div>`).join("")}</div>
+    <p class="cap">${Object.entries(h.assets || {}).map(([k, v]) => `${esc(k)} ${fmt(v, 1)}%`).join(", ")}.</p>`;
 }
 
 // ---------- router ----------

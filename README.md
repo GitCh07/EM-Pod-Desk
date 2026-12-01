@@ -35,10 +35,10 @@ It refreshes every night at 2:17 AM New York time while it's running, and **Refr
 
 ## What you're looking at
 
-- **Overview:** the EM regime, the tilt for each of the 12 sleeves (how today's driver moves line up with what that sleeve has tended to gain from), flags, and each sleeve's ETF moves. Each sleeve card names the index from the ETF's prospectus on SEC EDGAR, with the filing linked.
-- **Drivers:** each global driver's latest value, z, direction and five years of history; what drives one sleeve; the beta table; the sign check.
+- **Overview:** the EM regime, what changed in the last week, the tilt for each of the 12 sleeves (how today's driver moves line up with what that sleeve has tended to gain from), flags, and each sleeve's ETF moves. Each sleeve card names the index from the ETF's prospectus on SEC EDGAR, with the filing linked.
+- **Drivers:** each global driver's latest value, z, direction and five years of history, with a full-history chart and its z history behind the History button; what drives one sleeve; the beta table; the sign check.
 - **Regime:** the hidden Markov model's current state, its five-year path, and what each state looks like.
-- **Watchlist:** add any mutual fund or ETF by ticker. Each gets its last price or NAV, trailing returns, volatility, worst drawdown, the index from its SEC prospectus, the sleeves it moves most like and its record in each regime. The list is kept in the desk's database and updates with every refresh.
+- **Watchlist:** add any mutual fund or ETF by ticker. Each gets its last price or NAV, trailing returns, volatility, worst drawdown, the index from its SEC prospectus, the sleeves it moves most like, how it compares with that sleeve's ETF (return gap, tracking error, beta, up/down capture, fee gap), its expense ratio from the prospectus fee table, its holdings by country from its latest N-PORT report, its record in each regime, and links to its documents. Cards collapse. The list is kept in the desk's database and updates with every refresh.
 - **Guide:** a short method write-up and the full glossary, searchable.
 - **Sources:** whether FRED, Yahoo Finance, SEC EDGAR and OECD answered, how to fix any that didn't, and every figure that's unavailable and why.
 

@@ -1,7 +1,7 @@
 """SQLite cache. Providers write here; scoring and the snapshot read only from here."""
 import json
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from .schema import Series
@@ -65,7 +65,17 @@ class Store:
     def put_snapshot(self, js):
         with self._db() as db:
             db.execute("INSERT INTO snapshot (built_at, json) VALUES (?,?)", (datetime.now().isoformat(), js))
-            db.execute("DELETE FROM snapshot WHERE id NOT IN (SELECT id FROM snapshot ORDER BY id DESC LIMIT 30)")
+            # keep the last 10, plus the last of each day for 60 days, so "a week ago" survives many manual refreshes
+            db.execute("""DELETE FROM snapshot WHERE id NOT IN (SELECT id FROM snapshot ORDER BY id DESC LIMIT 10)
+                          AND (id NOT IN (SELECT MAX(id) FROM snapshot GROUP BY substr(built_at, 1, 10))
+                               OR built_at < ?)""", ((datetime.now() - timedelta(days=60)).isoformat(),))
+
+    def snapshot_before(self, cutoff):
+        """The newest stored snapshot built at or before cutoff (a datetime), as parsed JSON, or None."""
+        with self._db() as db:
+            r = db.execute("SELECT json FROM snapshot WHERE built_at <= ? ORDER BY built_at DESC LIMIT 1",
+                           (cutoff.isoformat(),)).fetchone()
+        return json.loads(r[0]) if r else None
 
     def latest_snapshot(self):
         with self._db() as db:

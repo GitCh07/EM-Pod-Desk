@@ -118,6 +118,8 @@ def test_watchlist_add_and_remove(page):
     card = pg.locator(".fund").first
     assert "Test EEM Fund" in card.inner_text() and "Class I Shares" in card.inner_text()
     assert card.locator(".docs a").count() == 3
+    txt = card.inner_text()
+    assert "Holdings" in txt and "China" in txt and "Expense ratio: 0.85% a year after waivers (0.95% before)" in txt
     card.locator("[data-fold]").click()
     assert card.locator(".fbody").is_hidden() and card.locator(".fsum").is_visible()
     pg.reload()
@@ -153,4 +155,21 @@ def test_external_links_open_in_new_tab(page):
         .filter((a) => a.target !== '_blank' || !a.rel.includes('noopener')).map((a) => a.href)""")
     assert pg.locator('a[href^="http"]').count() > 0 and bad == []
     assert pg.evaluate("[...document.querySelectorAll('a.nav')].every((a) => !a.target)")   # the desk's own pages stay in this tab
+    assert not errors, errors
+
+
+def test_driver_history_and_changes(page):
+    pg, errors = page
+    pg.click('a.nav[data-p="drivers"]')
+    pg.wait_for_selector("[data-hist]")
+    b = pg.locator("[data-hist]").first
+    b.click()
+    assert b.get_attribute("aria-expanded") == "true"
+    box = pg.locator(".dhist").first
+    assert box.is_visible() and box.locator("svg.spark.big").count() == 2 and box.locator("rect.band").count() == 1
+    b.click()
+    assert box.is_hidden()
+    pg.click('a.nav[data-p="overview"]')
+    pg.wait_for_selector(".sleeve")
+    assert "What changed" in pg.locator("#view").inner_text()
     assert not errors, errors

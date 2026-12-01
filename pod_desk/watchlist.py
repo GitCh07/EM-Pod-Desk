@@ -16,7 +16,7 @@ from .schema import Figure
 log = logging.getLogger("pod_desk")
 TICKER = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
 KEY = "watchlist"
-VERSION = 2               # bump when a card gains fields; older saved cards are rebuilt at start
+VERSION = 3               # bump when a card gains fields; older saved cards are rebuilt at start
 MIN_WEEKS_CORR = 100      # about two years of common weekly returns before naming a closest sleeve
 MIN_WEEKS_STATE = 26      # half a year in a regime state before showing the fund's record there
 YH = "https://finance.yahoo.com/quote/{}"
@@ -99,7 +99,78 @@ def analyse(cfg, provider, store, ticker, today=None):
                      else Figure.unavailable_because("Needs five years of prices", glossary_id="watch.max_dd").to_dict())
     out["closest"] = _closest(cfg, store, w3)
     out["regimes"] = _regimes(store, wk)
+    out["fees"] = bm.get("fees") or dict(error=bm.get("error") or "Prospectus not read")
+    out["versus"] = _versus(store, ticker, adj, out["closest"], bm)
+    out["holdings"] = _holdings(provider, store, ticker)
     return out
+
+
+def _holdings(provider, store, ticker, wait=60):
+    if not hasattr(provider, "holdings"):
+        return dict(error="This data provider has no holdings source")
+    box = {}
+    th = threading.Thread(target=lambda: box.update(r=provider.holdings(ticker, store)), daemon=True)
+    th.start()
+    th.join(wait)
+    return box.get("r") or dict(error=f"SEC EDGAR did not answer within {wait}s; tries again next refresh")
+
+
+def _pct_monthly(points):
+    s = pd.Series([v for _, v in points], index=pd.DatetimeIndex([d for d, _ in points]))
+    return s.resample("ME").last().pct_change().dropna()
+
+
+def _versus(store, ticker, adj, closest, bm):
+    """The fund against the sleeve ETF it moves most like: return above or below it, how far its path strays
+    (tracking error), its beta, and how much of the ETF's up and down months it captured."""
+    if not isinstance(closest, list) or not closest:
+        return dict(unavailable="No sleeve ETF lines up with this fund yet")
+    pick = next((c for c in closest if c["proxy"] != ticker), None)
+    if pick is None or closest[0]["proxy"] == ticker:
+        return dict(unavailable=f"{ticker} is itself a sleeve ETF", is_proxy=True)
+    etf = store.get(yahoo.SOURCE, pick["proxy"])
+    if not (etf and etf.ok):
+        return dict(unavailable=f"No prices stored for {pick['proxy']}")
+    end = min(adj.points[-1][0], etf.points[-1][0])
+    f_end, e_end = _at_or_before(adj.points, end), _at_or_before(etf.points, end)
+    out = dict(etf=pick["proxy"], sleeve=pick["sleeve"], corr=pick["corr"], asof=end.isoformat(),
+               source=f"{yahoo.SOURCE} adjusted closes", url=YH.format(pick["proxy"]), excess={})
+    for key, yrs in (("y1", 1), ("y3", 3), ("y5", 5)):
+        start = end - timedelta(days=round(365.25 * yrs))
+        if adj.points[0][0] > start + timedelta(days=7) or etf.points[0][0] > start + timedelta(days=7):
+            out["excess"][key] = None
+            continue
+        fb, eb = _at_or_before(adj.points, start), _at_or_before(etf.points, start)
+        f_r, e_r = f_end[1] / fb[1], e_end[1] / eb[1]
+        if yrs > 1:
+            f_r, e_r = f_r ** (1 / yrs), e_r ** (1 / yrs)
+        out["excess"][key] = (f_r - e_r) * 100
+    wf, we = _weekly(adj.points), _weekly(etf.points)
+    both = pd.concat([wf.rename("f"), we.rename("e")], axis=1, join="inner").dropna()
+    both = both[both.index >= pd.Timestamp(end - timedelta(days=3 * 365))]
+    if len(both) >= 104:
+        out["te"] = float((both.f - both.e).std() * math.sqrt(52) * 100)
+        out["beta"] = float(both.f.cov(both.e) / both.e.var())
+        out["weeks"] = int(len(both))
+    m = pd.concat([_pct_monthly(adj.points).rename("f"), _pct_monthly(etf.points).rename("e")], axis=1, join="inner").dropna()
+    m = m[m.index >= pd.Timestamp(end - timedelta(days=3 * 365))]
+    up, dn = m[m.e > 0], m[m.e < 0]
+    out["up_capture"] = float(up.f.mean() / up.e.mean() * 100) if len(up) >= 8 else None
+    out["down_capture"] = float(dn.f.mean() / dn.e.mean() * 100) if len(dn) >= 6 else None
+    out["months"] = dict(up=int(len(up)), down=int(len(dn)))
+    fund_fee = _fee(bm.get("fees"))
+    etf_bm = store.get_kv(f"benchmark:v4:{pick['proxy']}") or {}
+    etf_fee = _fee(etf_bm.get("fees"))
+    out["fee"], out["etf_fee"] = fund_fee, etf_fee
+    out["fee_gap"] = fund_fee - etf_fee if fund_fee is not None and etf_fee is not None else None
+    out["close_to_etf"] = bool(not bm.get("index_name") and out.get("te") is not None and out["te"] < 3 and pick["corr"] >= 0.97)
+    return out
+
+
+def _fee(f):
+    if not f or "error" in f:
+        return None
+    return f.get("net") if f.get("net") is not None else f.get("gross")
 
 
 def _price(raw, adj, url):

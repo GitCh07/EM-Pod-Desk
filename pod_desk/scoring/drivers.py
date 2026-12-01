@@ -30,6 +30,7 @@ class DriverRead:
     short_history: bool = False
     stale: bool = False
     spark: list = field(default_factory=list)
+    history: list = field(default_factory=list)
     monthly_changes: pd.Series | None = None
     change_source: str = ""
     z_history: pd.Series | None = None
@@ -99,6 +100,17 @@ def monthly_changes(points, kind):
     return (m.pct_change() * 100 if kind == "pct" else m.diff()).dropna()
 
 
+def proxy_level(a: Series, b: Series):
+    """A spread-like daily index from two total-return series: minus the cumulative log-return gap of a over
+    b, in percentage points. It rises when a (EM high yield) lags b (Treasuries), as when spreads widen."""
+    bm = dict(b.points)
+    common = [(d, v, bm[d]) for d, v in a.points if d in bm and v > 0 and bm[d] > 0]
+    if len(common) < 2:
+        return [], []
+    d0, a0, b0 = common[0]
+    return [d for d, _, _ in common], [float(-100 * (np.log(va / a0) - np.log(vb / b0))) for _, va, vb in common]
+
+
 def _load(cfg, store):
     src = STORE_SOURCE[cfg.source]
     parts = [store.get(src, sid) for sid in cfg.series]
@@ -129,6 +141,7 @@ def build_driver(cfg, store, today: date, mt_path=None, now=None) -> DriverRead:
                    short_history=dates[0] > today - timedelta(days=365 * SHORT_HISTORY_YEARS),
                    spark=[(d.date().isoformat() if d != m.index[-1] else s.asof.isoformat(), float(v))
                           for d, v in m.tail(SPARK_MONTHS).items()],
+                   history=[(d.date().isoformat(), float(v)) for d, v in m.items()],
                    z_history=z_history(dates, vals, cfg.freq, cfg.kind))
     if s.note:
         r.flags.append(s.note)
@@ -146,6 +159,18 @@ def build_driver(cfg, store, today: date, mt_path=None, now=None) -> DriverRead:
     if cfg.history_proxy:
         a, b = (store.get(yahoo.SOURCE, t) for t in cfg.history_proxy)
         if a and b and a.ok and b.ok:
+            if r.short_history and r.z_source == "Computed here":
+                # The series itself is too short for a ten-year scale, so its z would be measured against a calm
+                # couple of years. Score the same idea on the long stand-in instead, and keep the short one as a note.
+                pd_, pv = proxy_level(a, b)
+                psig = signal.signal(pd_, pv, "d", "level") if pd_ else None
+                if psig:
+                    if r.z is not None:
+                        r.flags.append(f"z on its own {(today - dates[0]).days / 365.25:.1f} years of history: {r.z:+.2f}")
+                    r.z, r.vote = psig["z"], signal.vote(psig["z"])
+                    r.z_history = z_history(pd_, pv, "d", "level")
+                    r.z_source = (f"{a.id} minus {b.id} stand-in, scaled over up to ten years "
+                                  f"(its own series starts {dates[0].isoformat()})")
             ra, rb = monthly_changes(a.points, "pct"), monthly_changes(b.points, "pct")
             r.monthly_changes = -(ra - rb).dropna()
             r.change_source = (f"{a.id} minus {b.id} monthly total return, negated: proxy for the change in "

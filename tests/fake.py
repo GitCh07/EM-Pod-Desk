@@ -64,4 +64,15 @@ class FakeProvider:
         return dict(ticker=ticker, index_name=f"Test {ticker} Index", excerpt="seeks to track the Test Index",
                     filing_url="https://www.sec.gov/test", filing_date="2026-03-01", form="497K", error=None,
                     fund_name=f"Test {ticker} Fund", class_name="CLASS I SHARES", series_id="S000000001",
-                    docs_url="https://funds.example.com/docs")
+                    docs_url="https://funds.example.com/docs",
+                    fees=dict(gross=0.95, net=0.85, note="", filing_url="https://www.sec.gov/test", filing_date="2026-03-01", form="497K",
+                              source="SEC EDGAR summary prospectus fee table", url="https://www.sec.gov/test", asof="2026-03-01"))
+
+    def holdings(self, ticker, store=None):
+        if ticker in self.fail:
+            return dict(error="N-PORT lookup failed: test")
+        return dict(report_date="2026-09-30", net_assets=2.5e9, n_holdings=310, top10_pct=24.0,
+                    top10=[dict(name="Taiwan Semi", pct=9.5)], countries=[dict(code="CN", name="China", pct=27.0),
+                    dict(code="TW", name="Taiwan", pct=19.0), dict(code="IN", name="India", pct=17.0)],
+                    other_countries_pct=37.0, focus=dict(CN=27.0, HK=2.0, TW=19.0, IN=17.0, KR=9.0), usd_pct=4.0,
+                    assets={"Equity": 98.0, "Cash vehicles": 2.0}, filing_url="https://www.sec.gov/nport", filing_date="2026-11-29")

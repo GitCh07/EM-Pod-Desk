@@ -206,7 +206,7 @@ h1{margin:0;font-size:clamp(26px,3vw,34px);font-weight:800;letter-spacing:-.02em
 .flags li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;border-radius:12px;background:var(--tag-bg);font-size:13px}
 
 /* driver rows */
-.drow{display:grid;grid-template-columns:minmax(11rem,1.3fr) minmax(6rem,.7fr) 4.5rem 5.5rem minmax(110px,1fr);gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--hair-2);font-size:13px}
+.drow{display:grid;grid-template-columns:minmax(11rem,1.3fr) minmax(6rem,.7fr) 4.5rem 5.5rem minmax(110px,1fr) auto;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--hair-2);font-size:13px}
 .drow:first-of-type{border-top:0}
 .drow .nm{font-weight:600;display:flex;align-items:center;gap:4px}
 .drow .meta{font-size:11.5px;color:var(--muted);margin-top:2px}
@@ -251,6 +251,20 @@ svg.spark{overflow:visible}
 svg.spark path{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 svg.spark line.zero{stroke:var(--hair);stroke-width:1}
 svg.spark .hit{fill:transparent}
+svg.spark path,svg.spark line{vector-effect:non-scaling-stroke}
+svg.spark .band{fill:var(--track)}
+svg.spark.big{display:block;width:100%;height:110px;margin:6px 0 10px}
+svg.spark.big + .hlabel{margin-top:4px}
+.dhist{grid-column:1/-1;padding:4px 0 8px}
+.hpanel svg.spark.big:last-of-type{height:80px}
+.hlabel{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink-2)}
+.hlabel .hdate{margin-left:auto;font-weight:400;color:var(--muted)}
+.btn.sm{min-height:30px;padding:0 11px;font-size:12px}
+.g-two{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.chrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--hair-2);font-size:13px}
+.chrow:last-child{border-bottom:0}
+.cbars{margin-top:8px}
+.feeln a,.fund .cap a{color:var(--ink-2)}
 
 /* states */
 .skeleton{display:grid;gap:14px}
@@ -345,7 +359,7 @@ button.info svg path{stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 .gl dl{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:4px 10px;margin:0 0 10px;font-size:12.5px;line-height:1.5}
 .gl dt{color:var(--muted)}.gl dd{margin:0;color:var(--ink-2)}
 @media (max-width:1100px){.g-guide{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:600px){.g-funds{grid-template-columns:minmax(0,1fr)}.fstats{grid-template-columns:repeat(2,minmax(0,1fr))}.lane{grid-template-columns:minmax(0,1fr)}.lane.axis>span:first-child{display:none}.field{min-height:44px}}
+@media (max-width:600px){.g-two{grid-template-columns:minmax(0,1fr)}.g-funds{grid-template-columns:minmax(0,1fr)}.fstats{grid-template-columns:repeat(2,minmax(0,1fr))}.lane{grid-template-columns:minmax(0,1fr)}.lane.axis>span:first-child{display:none}.field{min-height:44px}}
 
 @media (max-width:1100px){.g-main{grid-template-columns:minmax(0,1fr)}.g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:860px){
