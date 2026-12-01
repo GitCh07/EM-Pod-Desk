@@ -66,10 +66,14 @@ def test_every_page_renders(page):
 
 def test_info_icon_keyboard(page):
     pg, _ = page
-    btn = pg.locator("#view button.info").first
+    btn = pg.locator("#view .sleeve .pctrow button.info").nth(5)
     btn.focus()
     tip_id = btn.get_attribute("aria-describedby")
     assert tip_id and pg.locator(f"#{tip_id}").is_visible()
+    # nothing covers the open tip: the topmost element at its centre is the tip itself
+    assert pg.evaluate(f"""() => {{ const t = document.getElementById('{tip_id}'), r = t.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return t.parentNode === document.body && t.contains(hit) && r.right <= innerWidth && r.left >= 0; }}""")
     pg.keyboard.press("Escape")
     assert not pg.locator(f"#{tip_id}").is_visible()
 

@@ -176,8 +176,8 @@ h1{margin:0;font-size:clamp(26px,3vw,34px);font-weight:800;letter-spacing:-.02em
 .sleeve .top3,.fund .top3{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .sleeve .name,.fund .name{font-size:14.5px;font-weight:700}
 .sleeve .bm,.fund .bm{margin-top:2px;font-size:12px;color:var(--muted)}
-.sleeve .bm a,.fund .bm a{color:var(--ink-2)}
-.ticker{font-family:var(--mono);font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px;background:var(--tag-bg);border:1px solid var(--hair);white-space:nowrap}
+.sleeve .bm a,.fund .bm a{white-space:nowrap;color:var(--ink-2)}
+.ticker{flex:none;font-family:var(--mono);font-size:12px;font-weight:700;padding:3px 8px;border-radius:8px;background:var(--tag-bg);border:1px solid var(--hair);white-space:nowrap}
 .sleeve .big,.fund .big{display:flex;align-items:baseline;gap:10px;margin:14px 0 8px}
 .sleeve .big b,.fund .big b{font-size:28px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .sleeve .lbl{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:4px}
@@ -266,8 +266,7 @@ button.info:hover,button.info[aria-expanded=true]{color:var(--ink)}
 button.info svg{width:15px;height:15px}
 button.info svg circle{fill:none;stroke:currentColor;stroke-width:1.4}
 button.info svg path{stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
-.tip{position:absolute;top:calc(100% + 8px);left:-8px;z-index:30;width:max-content;max-width:min(22rem,80vw);padding:12px 14px;background:var(--modal-bg);color:var(--ink);border:1px solid var(--btn-line);border-radius:14px;box-shadow:var(--shadow-lift);font-size:12.5px;font-weight:400;line-height:1.45;text-align:left;white-space:normal}
-.tip.flip{left:auto;right:-8px}
+.tip{position:fixed;z-index:100;width:max-content;max-width:min(22rem,80vw);padding:12px 14px;background:var(--modal-bg);color:var(--ink);border:1px solid var(--btn-line);border-radius:14px;box-shadow:var(--shadow-lift);font-size:12.5px;font-weight:400;line-height:1.45;text-align:left;white-space:normal}
 .tip strong{display:block;margin-bottom:3px}
 .tip .src{display:block;margin-top:8px;color:var(--muted);font-size:11.5px}
 .hover-tip{position:fixed;z-index:40;pointer-events:none;padding:5px 9px;background:var(--modal-bg);color:var(--ink);border:1px solid var(--btn-line);border-radius:9px;font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -315,6 +314,7 @@ button.info svg path{stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
 .cbar i{display:block;height:100%;border-radius:9px;background:var(--accent);transform-origin:left}
 .tbl.mini{font-size:12px}.tbl.mini td,.tbl.mini tbody th{padding:6px 8px;white-space:normal}
 .muted{color:var(--muted)}
+.nowrap{white-space:nowrap}
 .shim{display:block;height:84px;border-radius:12px;background:var(--tag-bg)}
 .empty{text-align:center;padding:36px 20px}.empty h2{margin:0 0 6px;font-size:17px}.empty p{margin:0 auto;max-width:46ch;color:var(--ink-2);font-size:13.5px}
 

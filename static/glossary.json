@@ -418,5 +418,89 @@
   "how": "The name right after 'seeks to track' in the filing text.",
   "read": "Active funds usually name none, so this can be empty for them.",
   "source": "SEC EDGAR"
+ },
+ "sleeves.dm_exus": {
+  "title": "Developed ex-US",
+  "what": "Large and mid-size companies in developed markets outside the US and Canada: Europe, Japan, Australia and the rest of the Pacific.",
+  "how": "",
+  "read": "Proxy: iShares MSCI EAFE ETF (EFA). Unhedged, so a weaker dollar adds to its return.",
+  "source": "Proxy ETF from the desk's config; the index it tracks is read from its prospectus on SEC EDGAR"
+ },
+ "sleeves.dm_exus_ftse": {
+  "title": "Developed ex-US (FTSE)",
+  "what": "The same developed ex-US market as FTSE draws it, which adds Canada, South Korea and small companies.",
+  "how": "",
+  "read": "Proxy: Vanguard FTSE Developed Markets ETF (VEA). Compare with the MSCI sleeve to see what those extra countries do.",
+  "source": "Proxy ETF from the desk's config; the index it tracks is read from its prospectus on SEC EDGAR"
+ },
+ "sleeves.europe": {
+  "title": "Europe",
+  "what": "Stocks across developed Europe, including the UK, Switzerland and the Nordics.",
+  "how": "",
+  "read": "Proxy: iShares Core MSCI Europe ETF (IEUR). Unhedged, so the euro, pound and franc move its dollar return.",
+  "source": "Proxy ETF from the desk's config; the index it tracks is read from its prospectus on SEC EDGAR"
+ },
+ "sleeves.eurozone": {
+  "title": "Eurozone",
+  "what": "Stocks in countries that use the euro, so no UK, Switzerland, Sweden or Norway.",
+  "how": "",
+  "read": "Proxy: iShares MSCI Eurozone ETF (EZU). One currency, so the euro against the dollar matters a lot.",
+  "source": "Proxy ETF from the desk's config; the index it tracks is read from its prospectus on SEC EDGAR"
+ },
+ "sleeves.japan": {
+  "title": "Japan",
+  "what": "Large and mid-size Japanese companies.",
+  "how": "",
+  "read": "Proxy: iShares MSCI Japan ETF (EWJ). Unhedged, so the yen is a big part of its dollar return.",
+  "source": "Proxy ETF from the desk's config; the index it tracks is read from its prospectus on SEC EDGAR"
+ },
+ "sleeves.em_eq": {
+  "title": "EM Equity",
+  "what": "Large and mid-size companies in emerging markets; China, Taiwan, India and South Korea are the biggest weights.",
+  "how": "",
+  "read": "Proxy: iShares MSCI Emerging Markets ETF (EEM). MSCI counts South Korea as emerging.",
+  "source": "Proxy ETF from the desk's config; the index it tracks is read from its prospectus on SEC EDGAR"
+ },
+ "sleeves.em_eq_ftse": {
+  "title": "EM Equity (FTSE)",
+  "what": "Emerging-market stocks as FTSE draws them: no South Korea, which FTSE counts as developed, and more small companies.",
+  "how": "",
+  "read": "Proxy: Vanguard FTSE Emerging Markets ETF (VWO). Compare with the MSCI sleeve to see the Korea and size effect.",
+  "source": "Proxy ETF from the desk's config; the index it tracks is read from its prospectus on SEC EDGAR"
+ },
+ "sleeves.em_exchina": {
+  "title": "EM ex-China",
+  "what": "Emerging-market stocks without China, so Taiwan, India and South Korea weigh more.",
+  "how": "",
+  "read": "Proxy: iShares MSCI Emerging Markets ex China ETF (EMXC). Shows how much of EM's move is China.",
+  "source": "Proxy ETF from the desk's config; the index it tracks is read from its prospectus on SEC EDGAR"
+ },
+ "sleeves.em_hc": {
+  "title": "EM Hard-Currency Sovereign",
+  "what": "Dollar bonds issued by emerging-market governments and their agencies.",
+  "how": "",
+  "read": "Proxy: iShares J.P. Morgan USD Emerging Markets Bond ETF (EMB), with no currency risk: returns come from US yields plus the spread over them.",
+  "source": "Proxy ETF from the desk's config; the index it tracks is read from its prospectus on SEC EDGAR"
+ },
+ "sleeves.em_hc_alt": {
+  "title": "EM Hard-Currency Sovereign (Bloomberg)",
+  "what": "Dollar bonds issued by emerging-market governments, as Bloomberg's index draws them.",
+  "how": "",
+  "read": "Proxy: Vanguard Emerging Markets Government Bond ETF (VWOB). A second view of the same sleeve with a different index family.",
+  "source": "Proxy ETF from the desk's config; the index it tracks is read from its prospectus on SEC EDGAR"
+ },
+ "sleeves.em_lc": {
+  "title": "EM Local-Currency Sovereign",
+  "what": "Government bonds that emerging markets issue in their own currencies.",
+  "how": "",
+  "read": "Proxy: VanEck J.P. Morgan EM Local Currency Bond ETF (EMLC), where currency moves against the dollar drive much of the return.",
+  "source": "Proxy ETF from the desk's config; the index it tracks is read from its prospectus on SEC EDGAR"
+ },
+ "sleeves.em_corp": {
+  "title": "EM Corporates",
+  "what": "Dollar bonds issued by companies in emerging markets.",
+  "how": "",
+  "read": "Proxy: iShares J.P. Morgan EM Corporate Bond ETF (CEMB), which moves with US yields, EM credit spreads and company health.",
+  "source": "Proxy ETF from the desk's config; the index it tracks is read from its prospectus on SEC EDGAR"
  }
 }

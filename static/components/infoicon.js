@@ -20,24 +20,43 @@ export function info(id, asof) {
 
 function tipOf(btn) { return document.getElementById(btn.getAttribute("aria-describedby")); }
 
+// The tip moves to <body> while open and sits in fixed position beside its button, so no card, glass
+// layer or stacking context can cover or clip it. It goes back to its button when it closes.
+function place(btn, tip) {
+  const r = btn.getBoundingClientRect(), gap = 8, pad = 12;
+  tip.style.left = "0px"; tip.style.top = "0px";
+  const t = tip.getBoundingClientRect();
+  let left = Math.min(Math.max(pad, r.left - 8), window.innerWidth - t.width - pad);
+  let top = r.bottom + gap;
+  if (top + t.height > window.innerHeight - pad && r.top - gap - t.height > pad) top = r.top - gap - t.height;
+  tip.style.left = `${Math.round(left)}px`;
+  tip.style.top = `${Math.round(top)}px`;
+}
+
 function open(btn) {
   const tip = tipOf(btn);
   if (!tip) return;
   closeAll(btn);
+  if (!tip._home) tip._home = tip.parentNode;
+  document.body.appendChild(tip);
   tip.hidden = false;
   btn.setAttribute("aria-expanded", "true");
-  tip.classList.remove("flip");
-  if (tip.getBoundingClientRect().right > window.innerWidth - 16) tip.classList.add("flip");
+  place(btn, tip);
 }
 
 function close(btn) {
   const tip = tipOf(btn);
-  if (tip) tip.hidden = true;
+  if (tip) {
+    tip.hidden = true;
+    if (tip._home && tip._home.isConnected) tip._home.appendChild(tip); else if (tip.parentNode === document.body) tip.remove();
+  }
   btn.setAttribute("aria-expanded", "false");
 }
 
 function closeAll(except) {
   document.querySelectorAll('button.info[aria-expanded="true"]').forEach((b) => b !== except && close(b));
+  // a page re-render can drop an open button; its tip must not stay behind on <body>
+  document.querySelectorAll("body > .tip").forEach((t) => { if (!except || t.id !== except.getAttribute("aria-describedby")) t.remove(); });
 }
 
 let hoverTimer;
@@ -58,6 +77,8 @@ export function initInfoIcons() {
     if (!e.target.closest?.(".info-wrap")) closeAll();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
+  addEventListener("scroll", () => closeAll(), { passive: true, capture: true });
+  addEventListener("resize", () => closeAll());
 }
 
 // Fill every <span class="info-slot" data-glossary="..."> in the static page.

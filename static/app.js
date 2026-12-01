@@ -18,6 +18,9 @@ const firstSentence = (s) => String(s || "").split(/(?<=\.)\s/)[0];
 const un = (reason) => `<span class="unavail" title="${esc(reason)}">Unavailable: ${esc(firstSentence(reason))}</span>`;
 const fig = (f, dp = 2, { signed = false, suffix = "", prefix = "" } = {}) =>
   f.value === null || f.value === undefined ? un(f.unavailable) : `${prefix}${fmt(f.value, dp, signed)}${suffix}`;
+const ord = (v) => { const n = Math.round(v), t = n % 100; return `${n}${t >= 11 && t <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" })[n % 10] || "th"}`; };
+// keeps an info icon on the same line as the last word of a label that wraps
+const withInfo = (label, id) => { const t = String(label), i = t.lastIndexOf(" "); return `${esc(t.slice(0, i + 1))}<span class="nowrap">${esc(t.slice(i + 1))} ${info(id)}</span>`; };
 const DIR = { 1: "Rising", 0: "Steady", "-1": "Falling" };
 const rise = (i, step = 70) => (motionOn() ? ` an-rise" style="--d:${i * step}ms` : "");
 const head = (title, sub, acts = "") => `<div class="head"><div><h1>${esc(title)}</h1><p class="sub">${sub}</p></div><div class="hacts">${acts}</div></div>`;
@@ -61,19 +64,19 @@ const PAGES = {
     const card = (x, i) => {
       const bm = x.benchmark || {};
       const bmLine = bm.index_name ? `Proxy for ${esc(bm.index_name)}${bm.filing_url ? `, <a href="${esc(bm.filing_url)}">${esc(bm.form)} ${esc(bm.filing_date)}</a>` : ""}` : un(bm.error || "benchmark not looked up yet");
-      if (x.unavailable) return `<div class="card glass sleeve${rise(i + 2)}"><div class="top3"><div><div class="name">${esc(x.label)}</div><div class="bm">${bmLine}</div></div><span class="ticker">${esc(x.proxy)}</span></div><p class="cap mt">${un(x.unavailable)}</p></div>`;
+      if (x.unavailable) return `<div class="card glass sleeve${rise(i + 2)}"><div class="top3"><div><div class="name">${withInfo(x.label, `sleeves.${x.id}`)}</div><div class="bm">${bmLine}</div></div><span class="ticker">${esc(x.proxy)}</span></div><p class="cap mt">${un(x.unavailable)}</p></div>`;
       const v = x.score.value, chip = x.bias ? `<span class="chip ${/bull/i.test(x.bias) ? "up" : /bear/i.test(x.bias) ? "dn" : ""}">${esc(x.bias)}</span>` : "";
       const top = Object.entries(x.contributions).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 2);
       const flags = (x.flags || []).filter((f) => f.glossary_id === "flag.explains_little").map((f) => `<div class="flagline">${esc(f.text)} ${info(f.glossary_id)}</div>`).join("");
       return `<div class="card glass sleeve${rise(i + 2)}">
-        <div class="top3"><div><div class="name">${esc(x.label)}</div><div class="bm">${bmLine}</div></div><span class="ticker">${esc(x.proxy)}</span></div>
+        <div class="top3"><div><div class="name">${withInfo(x.label, `sleeves.${x.id}`)}</div><div class="bm">${bmLine}</div></div><span class="ticker">${esc(x.proxy)}</span></div>
         <div class="big"><b>${fmt(v, 2, true)}</b>${chip}</div>
         <div class="lbl">Tilt ${info("sleeve.score")}</div>
-        <div class="pctrow mt">${x.percentile === null ? un(x.percentile_note) : `${meter(x.percentile)}<span class="tnum">${fmt(x.percentile, 0)}th pct</span>`} ${info("sleeve.percentile")}</div>
+        <div class="pctrow mt">${x.percentile === null ? un(x.percentile_note) : `${meter(x.percentile)}<span class="tnum">${ord(x.percentile)} pct</span>`} ${info("sleeve.percentile")}</div>
         ${spark(x.spark, { label: `${x.label} tilt`, dp: 2 })}
         <div class="drivers-mini">${top.map(([d, c]) => `<span><span>${esc(labels[d] || d)}</span><b class="tnum">${fmt(c, 2, true)}</b></span>`).join("")}</div>${flags}</div>`;
     };
-    const movers = s.movers.map((m) => `<tr><th scope="row">${esc(m.label)}</th><td><a href="https://finance.yahoo.com/quote/${esc(m.proxy)}">${esc(m.proxy)}</a></td>
+    const movers = s.movers.map((m) => `<tr><th scope="row">${withInfo(m.label, `sleeves.${m.sleeve}`)}</th><td><a href="https://finance.yahoo.com/quote/${esc(m.proxy)}">${esc(m.proxy)}</a></td>
       <td class="num">${fig(m.price, 2, { prefix: "$" })}</td><td class="num">${fig(m.d1, 2, { signed: true, suffix: "%" })}</td>
       <td class="num">${fig(m.w1, 2, { signed: true, suffix: "%" })}</td><td class="num">${fig(m.m1, 2, { signed: true, suffix: "%" })}</td></tr>`).join("");
     view.innerHTML = head("Overview", `Data to ${esc(s.asof || "n/a")}. Snapshot built ${esc(timeOf(s.built_at))}.`) + hero(s.regime, 0) +
@@ -178,7 +181,7 @@ const PAGES = {
   },
 
   guide() {
-    const groups = [["Drivers", /^driver\./], ["Tilt and betas", /^(sleeve|beta)\./], ["Regime", /^regime\./], ["Prices and funds", /^(movers|watch)\./], ["Flags", /^(flag\.|unavailable)/]];
+    const groups = [["Sleeves", /^sleeves\./], ["Drivers", /^driver\./], ["Tilt and betas", /^(sleeve|beta)\./], ["Regime", /^regime\./], ["Prices and funds", /^(movers|watch)\./], ["Flags", /^(flag\.|unavailable)/]];
     const entry = ([id, g]) => `<details class="gl" data-q="${esc(`${g.title} ${g.what} ${g.how} ${g.read}`.toLowerCase())}"><summary>${esc(g.title)}</summary>
       <dl><dt>What</dt><dd>${esc(g.what)}</dd>${g.how ? `<dt>How</dt><dd>${esc(g.how)}</dd>` : ""}<dt>Reading it</dt><dd>${esc(g.read)}</dd><dt>Source</dt><dd>${esc(g.source)}</dd></dl></details>`;
     const gl = groups.map(([name, re]) => {
